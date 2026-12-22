@@ -94,16 +94,28 @@ jobs:
       - name: Android SDK and emulator
         if: matrix.platform == 'android'
         run: |
-          printf 'y\n%.0s' {1..30} | sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1' 'emulator' 'system-images;android-29;default;x86_64'
+          printf 'y\n%.0s' {1..30} | sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1' 'emulator' 'system-images;android-29;default;x86_64'
+          command -v adb
+          adb version
+          adb start-server
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
           printf 'no\n' | avdmanager create avd --name null_ci --package 'system-images;android-29;default;x86_64' --device pixel_2 --force
-          "$ANDROID_HOME/emulator/emulator" -avd null_ci -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd null_ci -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
           for attempt in {1..120}; do
-            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then exit 0; fi
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              tail -n 80 "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            if [ "$(timeout 10 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
+              adb -s emulator-5554 shell input keyevent 82
+              exit 0
+            fi
             sleep 2
           done
           echo 'Android emulator did not boot' >&2
+          tail -n 80 "$RUNNER_TEMP/emulator.log"
           exit 1
       - name: Android native runtime smoke and preview build
         if: matrix.platform == 'android'
