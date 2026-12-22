@@ -3,7 +3,9 @@
 set -euo pipefail
 export PATH="/mnt/d/Developer/NULL/linux/flutter/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export PUB_CACHE=/mnt/d/Developer/NULL/cache/pub-linux
-export TMPDIR=/mnt/d/Developer/NULL/temp/linux
+# The Ubuntu VHD is on D:. Use its native filesystem for temporary FIFOs;
+# Windows-mounted /mnt/d does not implement mkfifo used by GNU Make.
+export TMPDIR="${HOME}/.cache/null-foundation-tmp"
 export XDG_CACHE_HOME=/mnt/d/Developer/NULL/cache/linux
 export FLUTTER_SUPPRESS_ANALYTICS=true
 

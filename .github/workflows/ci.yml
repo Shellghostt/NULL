@@ -47,6 +47,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Install pinned Android command-line tools
+        if: matrix.platform == 'android'
+        run: bash scripts/setup-android-ci.sh
       - name: Core dependency and native checks
         working-directory: packages/core
         run: |
