@@ -34,6 +34,19 @@ jobs:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Android runner disk space
+        if: matrix.platform == 'android'
+        run: |
+          df -h /
+          # These hosted-runner SDKs are unused by this Android-only job.
+          for unused_sdk in /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/lib/android /usr/local/.ghcup; do
+            if [ -d "$unused_sdk" ]; then
+              du -sh "$unused_sdk"
+              sudo rm -rf -- "$unused_sdk"
+            fi
+          done
+          sudo apt-get clean
+          df -h /
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: '3.50.4'
@@ -81,10 +94,10 @@ jobs:
       - name: Android SDK and emulator
         if: matrix.platform == 'android'
         run: |
-          printf 'y\n%.0s' {1..30} | sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          printf 'y\n%.0s' {1..30} | sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1' 'emulator' 'system-images;android-29;default;x86_64'
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
-          printf 'no\n' | avdmanager create avd --name null_ci --package 'system-images;android-35;google_apis;x86_64' --device pixel_2 --force
+          printf 'no\n' | avdmanager create avd --name null_ci --package 'system-images;android-29;default;x86_64' --device pixel_2 --force
           "$ANDROID_HOME/emulator/emulator" -avd null_ci -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           for attempt in {1..120}; do
             if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then exit 0; fi
