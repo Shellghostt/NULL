@@ -100,7 +100,10 @@ jobs:
           adb start-server
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
-          printf 'no\n' | avdmanager create avd --name null_ci --package 'system-images;android-29;default;x86_64' --device pixel_2 --force
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --name null_ci --package 'system-images;android-29;default;x86_64' --device pixel_2 --path "$ANDROID_AVD_HOME/null_ci.avd" --force
+          avdmanager list avd
+          test -f "$ANDROID_AVD_HOME/null_ci.ini"
           "$ANDROID_HOME/emulator/emulator" -avd null_ci -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
           for attempt in {1..120}; do
