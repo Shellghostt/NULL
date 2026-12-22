@@ -1,0 +1,13 @@
+{
+  "name": "null-foundation-worker",
+  "version": "0.0.1",
+  "private": true,
+  "engines": { "node": "22.22.3" },
+  "scripts": {
+    "build": "worker-build --release . -- --locked",
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787",
+    "db:local": "wrangler d1 migrations apply NULL_DB --local",
+    "test": "node --test test/health.test.mjs"
+  },
+  "devDependencies": { "wrangler": "4.177.0" }
+}

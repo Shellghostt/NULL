@@ -1,0 +1,83 @@
+# NULL development setup
+
+## Windows tools and preview
+
+The local SDKs and caches are on D:. In a fresh PowerShell terminal:
+
+```powershell
+Set-Location D:\PROJECTS\Null
+. .\scripts\dev-env.ps1
+flutter doctor -v
+Set-Location packages\core
+dart pub get --enforce-lockfile
+dart run build_runner build
+dart test --reporter expanded
+Set-Location ..\..\app
+flutter pub get --enforce-lockfile
+flutter run -d windows
+```
+
+The window should show **NULL**, **Setup ready**, and a notice that password storage is unavailable. A failed native check shows a generic retry message, never exception contents. Close the window to quit. The public probe uses the platform application-support directory; no user vault is created.
+
+Additional checks from app/:
+
+```powershell
+flutter analyze
+flutter test --reporter expanded
+flutter test integration_test/foundation_test.dart -d windows
+flutter build windows --release
+flutter build apk --debug --target-platform android-arm64
+```
+
+The Windows release bundle is under app/build/windows/x64/runner/Release; keep its DLLs and data directory beside null_vault.exe. The Android preview is app/build/app/outputs/flutter-apk/app-debug.apk; install only as a development preview on a test Android 10+ device. It is debug-signed. There is no release signing setup.
+
+Do not run simultaneous Flutter builds for different platforms in the same checkout: native-asset builds share generated files. Use separate checkouts in CI or run platform builds sequentially locally.
+
+## Core
+
+packages/core is plain Dart with FFI dependencies, not Flutter. The committed generated Drift file can be regenerated with `dart run build_runner build`. Pin dependencies using the committed lockfile; do not override test_api. Milestone 0's database stores a public marker only and must never be reused as an unencrypted vault.
+
+## Local Worker and D1
+
+Use Node 22.22.3, Rust 1.100.1 with wasm32-unknown-unknown, and worker-build 0.9.0. The PowerShell environment script locates the installed tools. From server/:
+
+```powershell
+npm ci --no-audit --no-fund
+cargo fmt --check
+cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+npm run build
+npm test
+npm run db:local
+npm run dev
+```
+
+Visit http://127.0.0.1:8787/health. Expected response after local migrations:
+
+```json
+{"status":"ok","database":"ready"}
+```
+
+Tests create isolated temporary D1 state and start loopback-only Workers. They cover migrated storage, missing storage, unknown APIs, and rejected health mutations. Production account, vault, session, and sync schemas do not exist.
+
+wrangler.jsonc intentionally contains an all-zero synthetic database ID and disables workers.dev, preview URLs, and observability. Do not deploy it as-is. No real tokens belong in .dev.vars, fixtures, logs, or commits. If later cloud access is authorized, use the provider's external credential storage and a separate development database/configuration.
+
+## Linux and CI
+
+CI targets Ubuntu 24.04 x64 and Windows 2022 runners, plus Android 10+ output compiled with API 36. Install clang, CMake, Ninja, pkg-config, GTK 3 development headers, and Xvfb on Linux. Use Flutter 3.50.4 and the repository Rust/Node pins.
+
+Local WSL Ubuntu 26.04 is supplementary validation. Its SDK/cache live under /mnt/d/Developer/NULL; Windows and Linux must use separate Flutter SDKs and separate package/native-asset caches. Do not point Linux at the Windows SDK or share a .dart_tool directory across running builds. Copy this checkout to a Linux build directory or use a separate Git worktree for Linux checks.
+
+From a Linux checkout with tools on PATH, run core generation/analysis/tests, app analysis/widget tests, `xvfb-run -a flutter test integration_test/foundation_test.dart -d linux`, and `flutter build linux --release`. CI runs the corresponding checks and retains preview artifacts briefly.
+
+The local WSL helper checks an isolated snapshot. After committing, prepare and run it from PowerShell at the repository root:
+
+```powershell
+git archive --format=tar --output=D:\Developer\NULL\linux-source.tar HEAD
+wsl -d Ubuntu -- bash /mnt/d/PROJECTS/Null/scripts/check-linux-local.sh
+```
+
+It requires the Linux Flutter SDK and Linux native packages installed during setup; it does not use or modify the Windows app build directory. The helper validates the archived commit, not later uncommitted edits.
+
+## External acceptance gates
+
+No remote has been configured or pushed. CI configuration is not a CI success report. No cloud account/resource has been created or deployed. These acceptance checks require explicit authorization after the local deliverable is reviewable; until then Milestone 0 remains awaiting external validation. Do not advance to Milestone 1.

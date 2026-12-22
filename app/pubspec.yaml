@@ -1,0 +1,25 @@
+name: null_vault
+description: "NULL password manager foundation preview. No password storage yet."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  null_core:
+    path: ../packages/core
+  path: 1.9.1
+  path_provider: 2.1.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: 6.0.0
+
+flutter:
+  uses-material-design: true

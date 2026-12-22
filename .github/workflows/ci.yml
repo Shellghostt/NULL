@@ -1,0 +1,131 @@
+name: Foundation checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-2022
+          - platform: linux
+            runner: ubuntu-24.04
+          - platform: android
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - name: Linux native dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libglu1-mesa xvfb xauth
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Core dependency and native checks
+        working-directory: packages/core
+        run: |
+          dart pub get --enforce-lockfile
+          dart run build_runner build
+          git diff --exit-code -- lib/src/foundation.g.dart
+          dart analyze
+          dart test --reporter expanded
+      - name: App checks
+        working-directory: app
+        run: |
+          flutter pub get --enforce-lockfile
+          dart format --output=none --set-exit-if-changed lib test integration_test ../packages/core/lib ../packages/core/test
+          flutter analyze
+          flutter test --reporter expanded
+      - name: Desktop native runtime smoke
+        if: matrix.platform != 'android'
+        working-directory: app
+        run: |
+          if [ '${{ matrix.platform }}' = linux ]; then
+            xvfb-run -a flutter test integration_test/foundation_test.dart -d linux
+          else
+            flutter test integration_test/foundation_test.dart -d windows
+          fi
+      - name: Desktop release build
+        if: matrix.platform != 'android'
+        working-directory: app
+        run: flutter build '${{ matrix.platform }}' --release
+      - name: Android SDK and emulator
+        if: matrix.platform == 'android'
+        run: |
+          printf 'y\n%.0s' {1..30} | sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          printf 'no\n' | avdmanager create avd --name null_ci --package 'system-images;android-35;google_apis;x86_64' --device pixel_2 --force
+          "$ANDROID_HOME/emulator/emulator" -avd null_ci -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          for attempt in {1..120}; do
+            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then exit 0; fi
+            sleep 2
+          done
+          echo 'Android emulator did not boot' >&2
+          exit 1
+      - name: Android native runtime smoke and preview build
+        if: matrix.platform == 'android'
+        working-directory: app
+        run: |
+          flutter test integration_test/foundation_test.dart -d emulator-5554
+          flutter build apk --debug --target-platform android-arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: null-${{ matrix.platform }}-preview
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            app/build/windows/x64/runner/Release/
+            app/build/linux/x64/release/bundle/
+            app/build/app/outputs/flutter-apk/app-debug.apk
+
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Rust toolchain and Worker builder
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+          cargo install worker-build --version 0.9.0 --locked
+      - run: npm ci --no-audit --no-fund
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+      - run: npm run build
+      - run: npm test

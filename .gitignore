@@ -1,0 +1,31 @@
+# Tool output and machine-specific state
+.dart_tool/
+build/
+**/build/
+node_modules/
+.wrangler/
+target/
+.cache/
+coverage/
+*.log
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+# Credentials and signing material
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+local.properties
+# Track application and package lockfiles; this is a closed application monorepo.
