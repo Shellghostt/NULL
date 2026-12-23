@@ -27,6 +27,8 @@ The user subsequently authorized hosted CI/Cloudflare validation and publication
 
 [PR #1](https://github.com/Shellghostt/NULL/pull/1) contains the current hosted checks. The [deployed Cloudflare/D1 smoke check](cloudflare-smoke-results.md) passed; its temporary resources were removed. Independent review remains required before real passwords.
 
+Latest user decision: defer the GitHub emulator run. Routine Android CI performs core/app checks and builds the ARM64 preview; it does not claim Android native runtime coverage. Both prebuilt native tests passed on the user's Samsung phone, and the normal preview's restoration was verified by APK SHA256. Hosted Android 10 emulator attempts failed when the emulator process disappeared/device went offline. That check remains deferred and can be requested with manual workflow input `android_emulator=true`.
+
 To exercise this deliverable:
 
 ```powershell

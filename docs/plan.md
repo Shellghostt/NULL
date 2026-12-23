@@ -128,6 +128,8 @@ Design light and dark themes, bundled fonts, readable monospace secrets, compact
 
 ## Validation and release defaults
 
+Current user override: routine PR CI builds Android and uses the authorized physical phone for runtime validation. The GitHub Android 10 emulator run is deferred and available through manual workflow dispatch (`android_emulator=true`). Keep minimum-OS emulator validation recorded as deferred until actually run; complete supported-platform validation before release.
+
 - Support Android 10+, Windows 11 x64, and Ubuntu 24.04 LTS x64 initially; expand only after CI and manual validation.
 - Test sync interruption, repeated retries, concurrent first registration, stale revisions, deletion conflicts, expired sessions, server restoration, and offline credential changes.
 - Test locked-state behavior, secret redaction, unavailable OS stores, malformed backups/imports, and supported database upgrades.

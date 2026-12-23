@@ -4,6 +4,8 @@ Read docs/plan.md and docs/milestone-0.md before implementation. Work on the app
 
 Current user steering: complete hosted CI and the Cloudflare foundation smoke check, and publish Milestone 1 through a GitHub PR. Every new milestone must use a dedicated branch and PR against main; never commit directly to main or merge a PR without explicit user approval. Keep reports/progress brief. Milestone 2 is not yet authorized. Do not describe pending or failed external checks as passed.
 
+Latest validation preference: use the user's authorized phone for Android runtime tests. Defer the GitHub Android emulator run until later. Routine PR CI builds Android without starting an emulator; manual workflow_dispatch with android_emulator=true retains that check. Android 10 emulator acceptance remains deferred, not passed. Cloudflare foundation checks passed and temporary resources were removed.
+
 ## Layout and commands
 
 - app/: Flutter shell and Android/Windows/Linux runners.

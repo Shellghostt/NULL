@@ -65,6 +65,8 @@ wrangler.jsonc intentionally contains an all-zero synthetic database ID and disa
 
 CI targets Ubuntu 24.04 x64 and Windows 2022 runners, plus Android 10+ output compiled with API 36. Install clang, CMake, Ninja, pkg-config, GTK 3 development headers, and Xvfb on Linux. Use Flutter 3.50.4 and the repository Rust/Node pins.
 
+Per user preference, routine PR CI builds Android and runtime tests use the authorized phone. Android 10 emulator validation is deferred. The workflow's manual `android_emulator` input enables the retained emulator checks when requested later; a green routine Android job establishes build/core/app checks, not emulator runtime acceptance.
+
 Local WSL Ubuntu 26.04 is supplementary validation. Its SDK/cache live under /mnt/d/Developer/NULL; temporary files use ~/.cache/null-foundation-tmp inside the Ubuntu VHD, which is also physically on D:. This provides Linux FIFO support required by GNU Make. Windows and Linux must use separate Flutter SDKs and separate package/native-asset caches. Do not point Linux at the Windows SDK or share a .dart_tool directory across running builds. Copy this checkout to a Linux build directory or use a separate Git worktree for Linux checks.
 
 From a Linux checkout with tools on PATH, run core generation/analysis/tests, app analysis/widget tests, `xvfb-run -a flutter test integration_test/foundation_test.dart -d linux`, and `flutter build linux --release`. CI runs the corresponding checks and retains preview artifacts briefly.
