@@ -1,0 +1,29 @@
+[
+ {
+  "project": "NULL",
+  "shape": "app workspace",
+  "nav": "desktop sidebar and phone bottom navigation",
+  "sections": [
+   "widget home",
+   "item list",
+   "detail",
+   "editor",
+   "setup",
+   "locked"
+  ],
+  "review": "Codex in-thread review; static lint 0 FAIL/1 WARN (intentional multiline navigation tile); Puppeteer unavailable; separate Playwright checks",
+  "axes": "dark/grotesk-sans/amber-desktop/pastel-phone",
+  "entry": "local vault",
+  "theme": "console",
+  "footer": "offline availability",
+  "prompt": "NULL offline personal vault; approved reference-based phone widgets, desktop three panes",
+  "signature": "asymmetric pastel navigation widgets",
+  "waived": [],
+  "hero": "functional vault widget home",
+  "photos": [],
+  "imagery": "synthetic app previews",
+  "fingerprint": "NULL-M2-approved-reference",
+  "date": "2026-12-23",
+  "mode": "build"
+ }
+]

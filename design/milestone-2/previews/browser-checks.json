@@ -1,0 +1,97 @@
+{
+  "viewports": [
+    {
+      "mode": "dark",
+      "width": 320,
+      "contrast": {
+        "ink": 17.721748057244525,
+        "muted": 8.221495340585303,
+        "primary": 15.289321032000263
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 390,
+      "contrast": {
+        "ink": 17.721748057244525,
+        "muted": 8.221495340585303,
+        "primary": 15.289321032000263
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 800,
+      "contrast": {
+        "ink": 17.721748057244525,
+        "muted": 8.221495340585303,
+        "primary": 15.289321032000263
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 1440,
+      "contrast": {
+        "ink": 16.531700979790656,
+        "muted": 6.876433012219184,
+        "primary": 10.647588549564755
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 1920,
+      "contrast": {
+        "ink": 16.531700979790656,
+        "muted": 6.876433012219184,
+        "primary": 10.647588549564755
+      }
+    },
+    {
+      "mode": "light",
+      "width": 320,
+      "contrast": {
+        "ink": 15.408940423328778,
+        "muted": 5.9796670251566315,
+        "primary": 13.942975705739793
+      }
+    },
+    {
+      "mode": "light",
+      "width": 390,
+      "contrast": {
+        "ink": 15.408940423328778,
+        "muted": 5.9796670251566315,
+        "primary": 13.942975705739793
+      }
+    },
+    {
+      "mode": "light",
+      "width": 800,
+      "contrast": {
+        "ink": 15.408940423328778,
+        "muted": 5.9796670251566315,
+        "primary": 13.942975705739793
+      }
+    },
+    {
+      "mode": "light",
+      "width": 1440,
+      "contrast": {
+        "ink": 14.453264703074764,
+        "muted": 5.829691987008731,
+        "primary": 5.0329481003637655
+      }
+    },
+    {
+      "mode": "light",
+      "width": 1920,
+      "contrast": {
+        "ink": 14.453264703074764,
+        "muted": 5.829691987008731,
+        "primary": 5.0329481003637655
+      }
+    }
+  ],
+  "errors": [],
+  "interactions": "passed",
+  "renderer": "Existing Playwright with installed Chrome"
+}

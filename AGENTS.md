@@ -2,7 +2,7 @@
 
 Read docs/plan.md and docs/milestone-0.md before implementation. Work on the approved milestone only; report checks, commit, and stop for user review. Do not push, create remote resources, or publish releases without authorization.
 
-Current user steering: complete hosted CI and the Cloudflare foundation smoke check, and publish Milestone 1 through a GitHub PR. Every new milestone must use a dedicated branch and PR against main; never commit directly to main or merge a PR without explicit user approval. Keep reports/progress brief. Milestone 2 is not yet authorized. Do not describe pending or failed external checks as passed.
+Current user steering: Milestone 1 PR #1 is open and unmerged, with all four routine CI jobs passed on 20cd190 and Cloudflare smoke checks passed. The user authorized starting Milestone 2 now. Use milestone/2-local-vault for its work. Every new milestone requires a separate branch and PR; dependent milestones may use stacked PRs until their prerequisite merges, then retarget main. Never commit directly to main or merge without explicit user approval. Keep updates brief and continue useful work while CI runs. Do not describe pending or failed checks as passed.
 
 Latest validation preference: use the user's authorized phone for Android runtime tests. Defer the GitHub Android emulator run until later. Routine PR CI builds Android without starting an emulator; manual workflow_dispatch with android_emulator=true retains that check. Android 10 emulator acceptance remains deferred, not passed. Cloudflare foundation checks passed and temporary resources were removed.
 

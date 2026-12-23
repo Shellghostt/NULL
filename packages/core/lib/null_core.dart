@@ -3,3 +3,4 @@ library;
 
 export 'src/foundation.dart' show FoundationReport, checkFoundation;
 export 'src/vault_crypto.dart';
+export 'src/local_vault.dart';

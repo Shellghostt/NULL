@@ -1,0 +1,19 @@
+@font-face { font-family: "Host Grotesk"; src: url("fonts/HostGrotesk.ttf") format("truetype"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Mono"; src: url("fonts/AtkinsonHyperlegibleMono.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
+:root {
+  --app-height: calc(100dvh - 28px); --preview-height: 28px;
+  --rail-width: 232px; --list-width: 360px; --toolbar-height: 76px;
+  --control-height: 40px; --hit-height: 44px; --row-height: 76px;
+  --radius-control: 6px; --radius-avatar: 10px; --font-weight-body: 400;
+  --color-transparent: transparent;
+}
+[data-mode="light"] {
+  color-scheme: light;
+  --color-paper: #f4f6f8; --color-paper-2: #ffffff; --color-paper-3: #edf0f4;
+  --color-ink: #1c242e; --color-ink-2: #3d4959; --color-muted: #5b6675;
+  --color-rule: #d7dde4; --color-rule-2: #8290a1;
+  --color-accent: #a55d0f; --color-accent-ink: #ffffff; --color-accent-soft: #fff0dc;
+  --color-focus: #9b570b; --color-cool: #245f92; --color-cool-soft: #e5eff8;
+  --color-ok: #236b49; --color-ok-soft: #e3f1e9; --color-bad: #a63432; --color-bad-soft: #f9e9e7;
+}
+@media (pointer: coarse) { :root { --hit-height: 48px; } }

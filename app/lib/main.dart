@@ -1,80 +1,263 @@
+import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
-import 'package:null_core/null_core.dart';
-import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'design/vault_theme.dart';
+import 'src/auth_screen.dart';
+import 'src/item_editor.dart';
+import 'src/secure_clipboard.dart';
+import 'src/vault_controller.dart';
+import 'src/vault_screen.dart';
+
+final vaultControllerProvider = Provider<VaultController>((ref) {
+  final controller = VaultController();
+  unawaited(controller.start());
+  ref.onDispose(controller.dispose);
+  return controller;
+});
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const NullApp());
+  runApp(const ProviderScope(child: NullApp()));
 }
 
-Future<FoundationReport> _checkNativeSetup() async {
-  final directory = await getApplicationSupportDirectory();
-  return checkFoundation(File(path.join(directory.path, 'foundation.sqlite')));
-}
-
-class NullApp extends StatefulWidget {
-  const NullApp({super.key, this.check = _checkNativeSetup});
-
-  final Future<FoundationReport> Function() check;
-
+class NullApp extends ConsumerStatefulWidget {
+  const NullApp({super.key, this.initialTheme = ThemeMode.dark});
+  final ThemeMode initialTheme;
   @override
-  State<NullApp> createState() => _NullAppState();
+  ConsumerState<NullApp> createState() => _NullAppState();
 }
 
-class _NullAppState extends State<NullApp> {
-  late final Future<FoundationReport> _report = widget.check();
-
+class _NullAppState extends ConsumerState<NullApp> with WidgetsBindingObserver {
+  late final VaultController _controller;
+  late final GoRouter _router;
+  late ThemeMode _theme;
+  final _clipboard = SecureClipboard();
+  final _vaultKey = GlobalKey<VaultScreenState>();
+  bool _privacyReady = !Platform.isAndroid;
+  bool _privacyFailed = false;
   @override
-  Widget build(BuildContext context) {
-    // Temporary foundation shell. Final tokens and fonts await design approval.
-    return WidgetsApp(
-      title: 'NULL',
-      color: const Color(0xFF202020),
-      debugShowCheckedModeBanner: false,
-      builder: (context, child) => ColoredBox(
-        color: const Color(0xFF202020),
-        child: DefaultTextStyle(
-          style: const TextStyle(color: Color(0xFFF4F4F4), fontSize: 18),
-          child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(32),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('NULL', style: TextStyle(fontSize: 40)),
-                      const SizedBox(height: 24),
-                      FutureBuilder<FoundationReport>(
-                        future: _report,
-                        builder: (context, snapshot) => Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            snapshot.hasError
-                                ? 'Setup could not finish. Close NULL and try again.'
-                                : snapshot.hasData &&
-                                      snapshot.data!.storageReady
-                                ? 'Setup ready'
-                                : 'Checking setup…',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Password storage is not available in this preview.',
-                      ),
-                    ],
-                  ),
-                ),
+  void initState() {
+    super.initState();
+    _theme = widget.initialTheme;
+    _controller = ref.read(vaultControllerProvider);
+    _controller.addListener(_changed);
+    WidgetsBinding.instance.addObserver(this);
+    SecureClipboard.channel.setMethodCallHandler((call) async {
+      if (call.method == 'lock') _controller.lock();
+    });
+    NoTransitionPage<void> page(GoRouterState state, Widget child) =>
+        NoTransitionPage<void>(key: state.pageKey, child: child);
+    _router = GoRouter(
+      initialLocation: '/',
+      refreshListenable: _controller,
+      debugLogDiagnostics: false,
+      redirect: (context, state) {
+        final path = state.uri.path;
+        switch (_controller.stage) {
+          case VaultStage.loading:
+          case VaultStage.failure:
+            return path == '/' ? null : '/';
+          case VaultStage.setup:
+          case VaultStage.recovery:
+            return path == '/setup' ? null : '/setup';
+          case VaultStage.locked:
+          case VaultStage.unlocking:
+            return path == '/unlock' ? null : '/unlock';
+          case VaultStage.unlocked:
+            return path == '/' || path == '/unlock' || path == '/setup'
+                ? '/vault'
+                : null;
+        }
+      },
+      routes: [
+        for (final path in ['/', '/setup', '/unlock'])
+          GoRoute(
+            path: path,
+            pageBuilder: (context, state) => page(
+              state,
+              AuthScreen(
+                controller: _controller,
+                clipboard: _clipboard,
+                onTheme: _toggleTheme,
               ),
             ),
           ),
+        GoRoute(
+          path: '/vault',
+          pageBuilder: (context, state) => page(
+            state,
+            VaultScreen(
+              key: _vaultKey,
+              controller: _controller,
+              clipboard: _clipboard,
+              onTheme: _toggleTheme,
+            ),
+          ),
         ),
+        GoRoute(
+          path: '/edit/:id',
+          pageBuilder: (context, state) => page(
+            state,
+            ItemEditor(
+              controller: _controller,
+              clipboard: _clipboard,
+              id: state.pathParameters['id']!,
+              initialType: state.uri.queryParameters['type'] ?? 'login',
+            ),
+          ),
+        ),
+      ],
+      errorBuilder: (context, state) => Scaffold(
+        body: Center(
+          child: FilledButton(
+            onPressed: () => _router.go('/'),
+            child: const Text('Return to NULL'),
+          ),
+        ),
+      ),
+    );
+    unawaited(_checkPlatformPrivacy());
+  }
+
+  Future<void> _checkPlatformPrivacy() async {
+    try {
+      final status = await SecureClipboard.channel
+          .invokeMapMethod<String, dynamic>('getPrivacyStatus');
+      if (!mounted) return;
+      if (Platform.isAndroid) {
+        setState(() {
+          _privacyReady = status?['screenshotsBlocked'] == true;
+          _privacyFailed = !_privacyReady;
+        });
+      } else {
+        _controller.setPlatformLockAvailability(
+          status?['sessionLockNotifications'] == true,
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      if (Platform.isAndroid) {
+        setState(() => _privacyFailed = true);
+      } else {
+        _controller.setPlatformLockAvailability(false);
+      }
+    }
+  }
+
+  void _toggleTheme() => setState(
+    () => _theme = _theme == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
+  );
+  void _changed() {
+    if (!_controller.isUnlocked) unawaited(_clipboard.clearOwned());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _controller.lock();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.removeListener(_changed);
+    SecureClipboard.channel.setMethodCallHandler(null);
+    _clipboard.dispose();
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
+    return MaterialApp.router(
+      title: 'NULL',
+      debugShowCheckedModeBanner: false,
+      routerConfig: _router,
+      theme: vaultTheme(dark: false, phone: false),
+      darkTheme: vaultTheme(dark: true, phone: false),
+      themeMode: _theme,
+      themeAnimationDuration: reduce ? Duration.zero : VaultDesign.duration,
+      builder: (context, child) => LayoutBuilder(
+        builder: (context, box) {
+          final dark = Theme.of(context).brightness == Brightness.dark;
+          return Theme(
+            data: vaultTheme(
+              dark: dark,
+              phone: box.maxWidth <= VaultDesign.phoneBreakpoint,
+            ),
+            child: !_privacyReady
+                ? Scaffold(
+                    body: SafeArea(
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: _privacyFailed
+                              ? const Text(
+                                  'Screen protection is unavailable. Close NULL and try again.',
+                                )
+                              : const CircularProgressIndicator(),
+                        ),
+                      ),
+                    ),
+                  )
+                : Listener(
+                    onPointerDown: (_) => _controller.touch(),
+                    onPointerSignal: (_) => _controller.touch(),
+                    child: CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(
+                          LogicalKeyboardKey.keyL,
+                          control: true,
+                        ): _controller.lock,
+                        const SingleActivator(
+                          LogicalKeyboardKey.keyL,
+                          meta: true,
+                        ): _controller.lock,
+                        const SingleActivator(
+                          LogicalKeyboardKey.keyK,
+                          control: true,
+                        ): () =>
+                            _vaultKey.currentState?.focusSearch(),
+                        const SingleActivator(
+                          LogicalKeyboardKey.keyK,
+                          meta: true,
+                        ): () =>
+                            _vaultKey.currentState?.focusSearch(),
+                        const SingleActivator(
+                          LogicalKeyboardKey.keyN,
+                          control: true,
+                        ): () =>
+                            _vaultKey.currentState?.newItem(),
+                        const SingleActivator(
+                          LogicalKeyboardKey.keyN,
+                          meta: true,
+                        ): () =>
+                            _vaultKey.currentState?.newItem(),
+                      },
+                      child: Focus(
+                        onKeyEvent: (node, event) {
+                          if (event is KeyDownEvent) _controller.touch();
+                          return KeyEventResult.ignored;
+                        },
+                        child: child ?? const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+          );
+        },
       ),
     );
   }
