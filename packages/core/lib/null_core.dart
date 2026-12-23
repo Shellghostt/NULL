@@ -1,4 +1,5 @@
-/// NULL's public, non-secret Milestone 0 native dependency check.
+/// NULL's native foundation and versioned vault crypto core.
 library;
 
 export 'src/foundation.dart' show FoundationReport, checkFoundation;
+export 'src/vault_crypto.dart';

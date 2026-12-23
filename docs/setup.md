@@ -80,4 +80,6 @@ It requires the Linux Flutter SDK and Linux native packages installed during set
 
 ## External acceptance gates
 
-No remote has been configured or pushed. CI configuration is not a CI success report. No cloud account/resource has been created or deployed. These acceptance checks require explicit authorization after the local deliverable is reviewable; until then Milestone 0 remains awaiting external validation. Do not advance to Milestone 1.
+Private source is hosted at https://github.com/Shellghostt/NULL. Each milestone uses its own branch and PR against main; merging requires explicit user approval. CI runs on PRs and main, with manual dispatch available. Treat the current PR's checks as the authoritative hosted result, not the existence of a workflow file.
+
+Milestone 1 was authorized while the revised hosted Android check and Cloudflare smoke check remained pending. The user has now authorized completing both checks. Cloudflare requires external browser authentication and separate synthetic development resources; never deploy the all-zero local configuration. Resource provisioning/deployment is not evidence of a successful smoke check: verify the live health response, method/path errors, and D1 marker, then remove temporary smoke resources. Track actual results in the milestone reports/current PR. Do not advance to Milestone 2 without approval.

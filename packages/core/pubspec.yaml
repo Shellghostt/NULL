@@ -1,5 +1,5 @@
 name: null_core
-description: Flutter-independent foundation for NULL. No vault functionality yet.
+description: Flutter-independent native foundation and vault cryptography for NULL.
 publish_to: none
 version: 0.0.1
 environment:

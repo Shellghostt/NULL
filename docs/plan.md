@@ -13,7 +13,7 @@ Work one milestone at a time:
 1. Before Milestone 0 implementation, report tasks, verified exact dependency/toolchain versions, sources, and remaining blockers. Wait for approval. Saving this approved plan and its prerequisite report is permitted before that gate.
 2. Approval covers the listed dependencies and versions. Ask before adding or changing dependencies outside that approval.
 3. Write crypto and sync tests before their implementation.
-4. After each milestone, run relevant checks, report actual output, explain how to try the deliverable, commit passing work, and stop for review. Do not push or publish releases without authorization.
+4. After each milestone, run relevant checks, report actual output, explain how to try the deliverable, and publish a dedicated milestone branch and GitHub PR against main for review. Never commit directly to main or merge a PR without explicit user approval. Release publication needs separate authorization.
 5. Report failed or unavailable checks explicitly. Never treat an unrun platform check as passing. Do not mark a milestone complete while its required checks remain blocked.
 
 ## Architecture and security requirements
