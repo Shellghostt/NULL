@@ -13,7 +13,7 @@ Work one milestone at a time:
 1. Before Milestone 0 implementation, report tasks, verified exact dependency/toolchain versions, sources, and remaining blockers. Wait for approval. Saving this approved plan and its prerequisite report is permitted before that gate.
 2. Approval covers the listed dependencies and versions. Ask before adding or changing dependencies outside that approval.
 3. Write crypto and sync tests before their implementation.
-4. After each milestone, run relevant checks, report actual output, explain how to try the deliverable, commit passing work, and stop for review. Do not push or publish releases without authorization.
+4. After each milestone, run relevant checks, report actual output, explain how to try the deliverable, and publish a dedicated milestone branch and GitHub PR against main for review. Never commit directly to main or merge a PR without explicit user approval. Release publication needs separate authorization.
 5. Report failed or unavailable checks explicitly. Never treat an unrun platform check as passing. Do not mark a milestone complete while its required checks remain blocked.
 
 ## Architecture and security requirements
@@ -127,6 +127,8 @@ Design light and dark themes, bundled fonts, readable monospace secrets, compact
 | 8 - Release | Signed Android APK and Windows installer, Linux AppImage, checksums, release instructions, successful backup restoration, and independent security review findings addressed. |
 
 ## Validation and release defaults
+
+Current user override: routine PR CI builds Android and uses the authorized physical phone for runtime validation. The GitHub Android 10 emulator run is deferred and available through manual workflow dispatch (`android_emulator=true`). Keep minimum-OS emulator validation recorded as deferred until actually run; complete supported-platform validation before release.
 
 - Support Android 10+, Windows 11 x64, and Ubuntu 24.04 LTS x64 initially; expand only after CI and manual validation.
 - Test sync interruption, repeated retries, concurrent first registration, stale revisions, deletion conflicts, expired sessions, server restoration, and offline credential changes.

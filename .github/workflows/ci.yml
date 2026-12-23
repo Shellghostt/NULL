@@ -1,9 +1,16 @@
-name: Foundation checks
+name: NULL checks
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      android_emulator:
+        description: Run the deferred Android 10 emulator checks
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -75,7 +82,7 @@ jobs:
         working-directory: app
         run: |
           flutter pub get --enforce-lockfile
-          dart format --output=none --set-exit-if-changed lib test integration_test ../packages/core/lib ../packages/core/test
+          dart format --output=none --set-exit-if-changed lib test integration_test test_driver ../packages/core/lib ../packages/core/test
           flutter analyze
           flutter test --reporter expanded
       - name: Desktop native runtime smoke
@@ -83,20 +90,24 @@ jobs:
         working-directory: app
         run: |
           if [ '${{ matrix.platform }}' = linux ]; then
-            xvfb-run -a flutter test integration_test/foundation_test.dart -d linux
+            xvfb-run -a flutter test integration_test -d linux --reporter expanded
           else
-            flutter test integration_test/foundation_test.dart -d windows
+            flutter test integration_test -d windows --reporter expanded
           fi
       - name: Desktop release build
         if: matrix.platform != 'android'
         working-directory: app
         run: flutter build '${{ matrix.platform }}' --release
-      - name: Android SDK and emulator
+      - name: Android SDK
         if: matrix.platform == 'android'
         run: |
-          printf 'y\n%.0s' {1..30} | sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1' 'emulator' 'system-images;android-29;default;x86_64'
+          printf 'y\n%.0s' {1..30} | sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
           command -v adb
           adb version
+      - name: Android AVD (manual validation)
+        if: matrix.platform == 'android' && inputs.android_emulator == true
+        run: |
+          printf 'y\n%.0s' {1..30} | sdkmanager 'emulator' 'system-images;android-29;default;x86_64'
           adb start-server
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
@@ -104,7 +115,28 @@ jobs:
           printf 'no\n' | avdmanager create avd --name null_ci --package 'system-images;android-29;default;x86_64' --device pixel_2 --path "$ANDROID_AVD_HOME/null_ci.avd" --force
           avdmanager list avd
           test -f "$ANDROID_AVD_HOME/null_ci.ini"
-          "$ANDROID_HOME/emulator/emulator" -avd null_ci -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
+      - name: Build Android APKs
+        if: matrix.platform == 'android'
+        working-directory: app
+        run: |
+          # Finish memory-heavy compilation before starting the emulator.
+          if [ "$RUN_EMULATOR" = true ]; then
+            mkdir -p "$RUNNER_TEMP/null-native"
+            flutter build apk --debug --target-platform android-x64 --target integration_test/foundation_test.dart
+            cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/null-native/foundation.apk"
+            flutter build apk --debug --target-platform android-x64 --target integration_test/crypto_test.dart
+            cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/null-native/crypto.apk"
+          fi
+          flutter build apk --debug --target-platform android-arm64
+          (cd android && bash gradlew --stop)
+          df -h /
+          free -h
+        env:
+          RUN_EMULATOR: ${{ inputs.android_emulator || false }}
+      - name: Boot Android emulator
+        if: matrix.platform == 'android' && inputs.android_emulator == true
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd null_ci -port 5554 -memory 1536 -cores 2 -no-window -no-audio -no-snapshot -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
           for attempt in {1..120}; do
             if ! kill -0 "$emulator_pid" 2>/dev/null; then
@@ -120,12 +152,24 @@ jobs:
           echo 'Android emulator did not boot' >&2
           tail -n 80 "$RUNNER_TEMP/emulator.log"
           exit 1
-      - name: Android native runtime smoke and preview build
-        if: matrix.platform == 'android'
+      - name: Android native runtime smoke
+        if: matrix.platform == 'android' && inputs.android_emulator == true
         working-directory: app
         run: |
-          flutter test integration_test/foundation_test.dart -d emulator-5554
-          flutter build apk --debug --target-platform android-arm64
+          # Use the SDK driver result channel and reject an empty test response.
+          # pipefail preserves failures; only loopback debug URLs are redacted.
+          flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/foundation.apk" --driver=test_driver/foundation_driver.dart --target=integration_test/foundation_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
+          flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/crypto.apk" --driver=test_driver/crypto_driver.dart --target=integration_test/crypto_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
+      - name: Android failure diagnostics
+        if: failure() && matrix.platform == 'android'
+        run: |
+          df -h /
+          free -h
+          adb devices -l || true
+          if [ -f "$RUNNER_TEMP/emulator.log" ]; then
+            tail -n 100 "$RUNNER_TEMP/emulator.log"
+          fi
+          ps -eo pid,ppid,rss,comm --sort=-rss | head -n 20 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: null-${{ matrix.platform }}-preview

@@ -2,6 +2,10 @@
 
 Read docs/plan.md and docs/milestone-0.md before implementation. Work on the approved milestone only; report checks, commit, and stop for user review. Do not push, create remote resources, or publish releases without authorization.
 
+Current user steering: complete hosted CI and the Cloudflare foundation smoke check, and publish Milestone 1 through a GitHub PR. Every new milestone must use a dedicated branch and PR against main; never commit directly to main or merge a PR without explicit user approval. Keep reports/progress brief. Milestone 2 is not yet authorized. Do not describe pending or failed external checks as passed.
+
+Latest validation preference: use the user's authorized phone for Android runtime tests. Defer the GitHub Android emulator run until later. Routine PR CI builds Android without starting an emulator; manual workflow_dispatch with android_emulator=true retains that check. Android 10 emulator acceptance remains deferred, not passed. Cloudflare foundation checks passed and temporary resources were removed.
+
 ## Layout and commands
 
 - app/: Flutter shell and Android/Windows/Linux runners.
@@ -13,7 +17,7 @@ Read docs/plan.md and docs/milestone-0.md before implementation. Work on the app
 On this Windows machine, source `. ./scripts/dev-env.ps1` first. New SDK downloads, caches, and temporary files belong on D:. Do not modify global PATH or move unrelated Android user state.
 
 Core: `dart pub get`, `dart run build_runner build`, `dart analyze`, `dart test` from packages/core.
-App: `flutter pub get`, `flutter analyze`, `flutter test`, `flutter test integration_test/foundation_test.dart -d windows`, `flutter build windows --release`, `flutter build apk --debug --target-platform android-arm64` from app.
+App: `flutter pub get`, `flutter analyze`, `flutter test`, `flutter test integration_test -d windows`, `flutter build windows --release`, `flutter build apk --debug --target-platform android-arm64` from app. Android structured crypto check: `flutter drive --driver=test_driver/crypto_driver.dart --target=integration_test/crypto_test.dart -d <device>`. Redact local debug endpoints in captured CLI output.
 Server: `npm ci`, `cargo fmt --check`, `cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings`, `npm run build`, `npm test` from server.
 Local preview: `flutter run -d windows` from app; `npm run dev` from server after applying local migrations as described in docs/setup.md.
 
