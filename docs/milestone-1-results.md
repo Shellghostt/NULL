@@ -23,6 +23,8 @@ Security-review skill finding (medium, fixed): recovery-box corruption could esc
 
 The user subsequently authorized hosted CI/Cloudflare validation and publication through a Milestone 1 PR. The current PR's checks and validation comment record external results; local results above do not imply hosted acceptance. All future milestones require dedicated branches/PRs and explicit approval before merging. Milestone 2 has not started.
 
+[PR #1](https://github.com/Shellghostt/NULL/pull/1) contains the current hosted checks. The [deployed Cloudflare/D1 smoke check](cloudflare-smoke-results.md) passed; its temporary resources were removed. Independent review remains required before real passwords.
+
 To exercise this deliverable:
 
 ```powershell
