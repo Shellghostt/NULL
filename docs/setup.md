@@ -84,4 +84,14 @@ It requires the Linux Flutter SDK and Linux native packages installed during set
 
 Private source is hosted at https://github.com/Shellghostt/NULL. Each milestone uses its own branch and PR against main; merging requires explicit user approval. CI runs on PRs and main, with manual dispatch available. Treat the current PR's checks as the authoritative hosted result, not the existence of a workflow file.
 
-Milestone 1 was authorized while the revised hosted Android check and Cloudflare smoke check remained pending. The user has now authorized completing both checks. Cloudflare requires external browser authentication and separate synthetic development resources; never deploy the all-zero local configuration. Resource provisioning/deployment is not evidence of a successful smoke check: verify the live health response, method/path errors, and D1 marker, then remove temporary smoke resources. Track actual results in the milestone reports/current PR. Do not advance to Milestone 2 without approval.
+Milestone 1 routine CI and the Cloudflare smoke check passed; temporary cloud resources were removed. Milestone 2 is now authorized on its own branch. Dependent milestone PRs may target the preceding milestone branch until it merges, then retarget main. Never merge without explicit approval. Android emulator execution remains deferred.
+
+## Milestone 2 preview
+
+Run `flutter run -d windows` from app, or install the normal arm64 debug APK on the authorized phone. The updated preview version is 0.2.0+2. Test APKs use the same development application ID: reinstall the normal APK after an integration test so tapping NULL opens the app rather than the test runner. Preserve app data; do not uninstall or clear storage to update.
+
+Create a synthetic master password (at least 15 characters), save the generated recovery key outside the app, acknowledge it, then unlock. This preview stores encrypted items locally. Use the phone widgets or desktop sidebar to browse; use New item for logins, notes, API/SSH text and folders. Editing supports tags and favourites. Search stays in unlocked memory. Ctrl+K searches, Ctrl+N creates an item, and Ctrl+L locks on desktop.
+
+Settings switches light/dark mode. Five minutes of inactivity or Android backgrounding locks the vault. Where desktop session notifications are unavailable, Settings explains the manual-lock requirement. Android blocks capture before secret input. Recovery restore, backups, sync, autofill and biometrics remain deferred. Use only synthetic data until the release review and backup-restoration gates pass.
+
+Core tests are `dart test --reporter expanded` in packages/core. App tests are `flutter test --reporter expanded`. Desktop native checks use `flutter test integration_test -d windows` or `xvfb-run -a flutter test integration_test -d linux`. The phone UI check uses `flutter drive --driver=test_driver/vault_ui_driver.dart --target=integration_test/vault_ui_test.dart -d <device>`. It creates and deletes a dedicated temporary synthetic vault; it does not modify the normal app's vault.

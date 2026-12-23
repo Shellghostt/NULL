@@ -1,0 +1,15 @@
+{
+  "project": "NULL",
+  "scope": "app",
+  "sources": ["docs/plan.md", "docs/milestone-2.md", "app/lib/main.dart", "packages/core/lib/src/vault_crypto.dart"],
+  "preserve": ["NULL name", "Android/Windows/Linux targets", "crypto v1", "synthetic data only"],
+  "introduce": ["phone and three-pane desktop mockups", "light/dark tokens", "bundled OFL fonts"],
+  "material": "App navigation, synthetic vault items, no photographs or invented security metrics",
+  "audience": "The owner managing a personal offline vault",
+  "use": "Find, inspect and edit a credential with deliberate reveal and lock actions",
+  "tone": "Quiet, precise, practical, compact",
+  "inference": "Audience/use/tone inferred from the approved password-manager plan and authorization to proceed",
+  "theme": "console",
+  "deal": "2/3, seed null-personal-offline-password-7e93·7de5df7f·2026-12-23·r0",
+  "status": "Desktop Console approved; reference-based phone widgets approved with Yes, build this design. Phone has no yellow."
+}

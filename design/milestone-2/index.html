@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-state="full" data-view="list">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NULL vault design preview</title>
+  <meta name="description" content="Review NULL's phone and desktop vault design using synthetic items only.">
+  <link rel="stylesheet" href="mockups.css">
+  <script defer src="preview.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" style="display:none"><defs>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.4 1.1 6.1-5.5-3-5.5 3 1.1-6.1L3 9.5l6.3-.8Z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9H3Z"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="9" r="5"/><path d="m12 12 8 8M16 16l2-2M18 18l2-2"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6ZM15 3v5h4M9 12h7M9 16h7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V3H3v13h5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7M7 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+    <symbol id="i-diagonal" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+  </defs></svg>
+  <main class="app" aria-label="NULL design preview">
+    <aside class="sidebar" aria-label="Vault navigation">
+      <div><a class="brand" href="?view=list" aria-label="NULL home"><svg><use href="#i-lock"/></svg>NULL</a><div class="vault-name">Personal vault</div></div>
+      <nav class="nav-group" aria-label="Items">
+        <button type="button" data-filter="all" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"/></svg>All items<span class="count" id="total-count">8</span></button>
+        <button type="button" data-filter="favourites"><svg aria-hidden="true"><use href="#i-star"/></svg>Favourites<span class="count">3</span></button>
+        <button type="button" data-filter="login"><svg aria-hidden="true"><use href="#i-key"/></svg>Logins</button>
+        <button type="button" data-filter="note"><svg aria-hidden="true"><use href="#i-note"/></svg>Secure notes</button>
+        <button type="button" data-filter="apiKey"><svg aria-hidden="true"><use href="#i-key"/></svg>API keys</button>
+        <button type="button" data-filter="sshKey"><svg aria-hidden="true"><use href="#i-key"/></svg>SSH keys</button>
+      </nav>
+      <div><p class="nav-label">Folders</p><nav class="nav-group" aria-label="Folders">
+        <button type="button" data-filter="Personal"><svg aria-hidden="true"><use href="#i-folder"/></svg>Personal</button>
+        <button type="button" data-filter="Work"><svg aria-hidden="true"><use href="#i-folder"/></svg>Work</button>
+      </nav></div>
+      <div class="sidebar-bottom"><div class="offline"><svg aria-hidden="true"><use href="#i-check"/></svg>Available offline</div><div class="nav-group"><button type="button" data-settings><svg aria-hidden="true"><use href="#i-sliders"/></svg>Settings</button></div></div>
+    </aside>
+    <section class="workspace" aria-label="Vault workspace">
+      <header class="toolbar">
+        <a class="brand mobile-brand" href="?view=list" aria-label="NULL home">NULL</a>
+        <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="desktop-search" type="search" name="search" placeholder="Search your vault" autocomplete="off" aria-label="Search your vault"><span class="shortcut">Ctrl K</span></label>
+        <button type="button" class="primary" id="new-item"><svg aria-hidden="true"><use href="#i-plus"/></svg>New item</button>
+        <button type="button" class="quiet icon-button" id="theme-toggle" aria-label="Change colour theme"><svg aria-hidden="true"><use href="#i-sun"/></svg></button>
+        <button type="button" class="quiet icon-button" id="lock" aria-label="Lock vault"><svg aria-hidden="true"><use href="#i-lock"/></svg></button>
+      </header>
+      <section class="content" aria-label="Vault items">
+        <section class="mobile-home" aria-label="Vault home">
+          <div class="home-heading"><div><p>Personal vault</p><h1>Your vault</h1></div><span class="offline-label">Available offline</span></div>
+          <button type="button" class="home-search" id="home-search"><svg aria-hidden="true"><use href="#i-search"/></svg>Search your vault</button>
+          <div class="widget-grid">
+            <button type="button" class="vault-widget widget-blue" id="widget-vault" aria-label="Open all vault items"><span class="widget-icon"><svg aria-hidden="true"><use href="#i-lock"/></svg></span><span class="widget-body"><strong class="widget-number" id="widget-total">8</strong><span class="widget-title">Vault</span><span class="widget-description">All your saved items</span></span><svg class="widget-arrow" aria-hidden="true"><use href="#i-diagonal"/></svg></button>
+            <button type="button" class="vault-widget widget-outline" id="widget-favourites"><span class="widget-top"><span class="widget-icon"><svg aria-hidden="true"><use href="#i-star"/></svg></span><span class="widget-small-count" id="widget-favourite-count">3</span></span><span class="widget-title">Favourites</span><svg class="widget-arrow" aria-hidden="true"><use href="#i-diagonal"/></svg></button>
+            <button type="button" class="vault-widget widget-lilac" id="widget-notes"><span class="widget-top"><span class="widget-icon"><svg aria-hidden="true"><use href="#i-note"/></svg></span><span class="widget-small-count" id="widget-note-count">2</span></span><span class="widget-title">Secure notes</span><svg class="widget-arrow" aria-hidden="true"><use href="#i-diagonal"/></svg></button>
+            <button type="button" class="vault-widget widget-sage" id="widget-folders"><span class="widget-top"><span class="widget-icon"><svg aria-hidden="true"><use href="#i-folder"/></svg></span><span class="widget-small-count">2</span></span><span class="widget-title">Folders</span><svg class="widget-arrow" aria-hidden="true"><use href="#i-diagonal"/></svg></button>
+            <button type="button" class="vault-widget widget-slate" id="widget-keys"><span class="widget-top"><span class="widget-icon"><svg aria-hidden="true"><use href="#i-key"/></svg></span><span class="widget-small-count" id="widget-key-count">2</span></span><span class="widget-title">Keys</span><svg class="widget-arrow" aria-hidden="true"><use href="#i-diagonal"/></svg></button>
+          </div>
+          <div class="home-section-title"><h2>Pinned items</h2><button type="button" class="quiet" id="home-see-all">See all</button></div>
+          <div id="home-pinned"></div>
+        </section>
+        <section class="list-pane" aria-label="Item list">
+          <div class="list-heading"><h1 id="list-title">All items</h1><span id="list-count">8 items</span></div>
+          <label class="search mobile-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="phone-search" type="search" name="phone-search" placeholder="Search your vault" autocomplete="off" aria-label="Search your vault"></label>
+          <div class="mobile-filter"><select id="folder-filter" aria-label="Filter items"><option value="all">All folders</option><option value="Personal">Personal</option><option value="Work">Work</option><option value="favourites">Favourites</option></select><button type="button" class="primary" id="mobile-new"><svg aria-hidden="true"><use href="#i-plus"/></svg>New item</button></div>
+          <div id="item-list" role="listbox" aria-label="Choose an item"></div>
+          <p class="list-tail">Stored on this device. Cloud sync is off.</p>
+        </section>
+        <section class="detail-pane" id="detail" aria-label="Item details"></section>
+      </section>
+      <section class="locked-pane" aria-label="Locked vault">
+        <div class="state-panel"><svg aria-hidden="true"><use href="#i-lock"/></svg><h2>Your vault is locked</h2><p>Enter your master password to see your items. Your vault stays available offline.</p><label for="master">Master password</label><input id="master" name="master" type="password" value="synthetic" readonly autocomplete="off"><button type="button" class="primary" id="unlock-demo">Open demo</button><p class="muted">Design preview. Use synthetic data only.</p></div>
+      </section>
+      <nav class="bottom-nav" aria-label="Phone navigation"><button type="button" class="quiet" id="bottom-vault" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"/></svg>Vault</button><button type="button" class="quiet" id="bottom-folders"><svg aria-hidden="true"><use href="#i-folder"/></svg>Folders</button><button type="button" class="quiet" data-settings><svg aria-hidden="true"><use href="#i-sliders"/></svg>Settings</button></nav>
+    </section>
+  </main>
+  <footer class="preview-footer"><span>Design preview. Synthetic data only.</span></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><p>This mockup uses JavaScript for synthetic item selection. No vault data is stored here.</p></noscript>
+</body>
+</html>

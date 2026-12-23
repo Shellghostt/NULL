@@ -2,9 +2,9 @@
 
 A personal password manager for Android, Windows, and Linux, being built one reviewed milestone at a time.
 
-**Current state: Milestone 1 crypto core; the app remains a foundation preview. Password storage is not available. Use synthetic data only.**
+**Current state: Milestone 2 development preview with an encrypted local vault. Use synthetic data only.**
 
-The shell checks native libsodium loading and SQLite persistence with a public marker. The core provides versioned record encryption, password wrapping, and local recovery using libsodium. The local Rust Worker checks a migrated synthetic D1 database. Vault screens, encrypted persistence, sign-in, and sync are not implemented.
+The app supports local setup, encrypted item storage, folders, tags, favourites, search, and automatic locking. Phone screens use the approved pastel widget home; desktop uses three panes. Backups, cloud sync, biometrics, and autofill are later milestones. The Rust Worker still exposes only the synthetic foundation health check.
 
 - [Build plan](docs/plan.md)
 - [Setup and preview commands](docs/setup.md)
@@ -15,4 +15,8 @@ The shell checks native libsodium loading and SQLite persistence with a public m
 - [Authentication and recovery design](docs/auth-v1.md)
 - [Milestone 1 validation](docs/milestone-1-results.md)
 
-Hallmark mockups and final light/dark themes are scheduled for Milestone 2 and require approval before screen implementation.
+- [Approved interface](docs/design-v1.md)
+- [Local storage contract](docs/local-vault-v1.md)
+- [Milestone 2 work](docs/milestone-2.md)
+- [Phone and desktop screenshots](design/milestone-2/README.md)
+- [Milestone 2 validation](docs/milestone-2-results.md)

@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:null_vault/main.dart' as app;
+
+import 'dart:io';
+
+import 'package:null_core/null_core.dart';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -8,12 +11,20 @@ void main() {
   testWidgets('packaged application loads sodium and persists SQLite data', (
     tester,
   ) async {
-    app.main();
-    for (var attempt = 0; attempt < 120; attempt++) {
-      await tester.pump(const Duration(milliseconds: 500));
-      if (find.text('Setup ready').evaluate().isNotEmpty) break;
-    }
-    expect(find.text('Setup ready'), findsOneWidget);
+    await tester.runAsync(() async {
+      final directory = await Directory.systemTemp.createTemp(
+        'null-native-probe-',
+      );
+      try {
+        final report = await checkFoundation(
+          File('${directory.path}/foundation.sqlite'),
+        );
+        expect(report.storageReady, isTrue);
+        expect(report.sodiumVersion, isNotEmpty);
+      } finally {
+        await directory.delete(recursive: true);
+      }
+    });
     // The host driver rejects empty/discovery-only results.
     binding.reportData = <String, Object>{'foundationCheckCompleted': true};
   });

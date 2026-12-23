@@ -1,7 +1,7 @@
 name: null_vault
-description: "NULL password manager foundation preview. No password storage yet."
+description: "NULL offline encrypted vault development preview. Synthetic data only."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.4
@@ -13,6 +13,9 @@ dependencies:
     path: ../packages/core
   path: 1.9.1
   path_provider: 2.1.7
+  flutter_riverpod: 3.5.0
+  go_router: 18.2.1
+  material_ui: 1.14.0
 
 dev_dependencies:
   flutter_driver:
@@ -25,3 +28,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: HostGrotesk
+      fonts:
+        - asset: assets/fonts/HostGrotesk.ttf
+    - family: AtkinsonMono
+      fonts:
+        - asset: assets/fonts/AtkinsonHyperlegibleMono.ttf
