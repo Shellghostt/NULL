@@ -92,7 +92,7 @@ jobs:
         if: matrix.platform != 'android'
         working-directory: app
         run: flutter build '${{ matrix.platform }}' --release
-      - name: Android SDK and emulator
+      - name: Android SDK and AVD
         if: matrix.platform == 'android'
         run: |
           printf 'y\n%.0s' {1..30} | sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1' 'emulator' 'system-images;android-29;default;x86_64'
@@ -105,7 +105,24 @@ jobs:
           printf 'no\n' | avdmanager create avd --name null_ci --package 'system-images;android-29;default;x86_64' --device pixel_2 --path "$ANDROID_AVD_HOME/null_ci.avd" --force
           avdmanager list avd
           test -f "$ANDROID_AVD_HOME/null_ci.ini"
-          "$ANDROID_HOME/emulator/emulator" -avd null_ci -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
+      - name: Build Android test and preview APKs
+        if: matrix.platform == 'android'
+        working-directory: app
+        run: |
+          # Finish memory-heavy compilation before starting the emulator.
+          mkdir -p "$RUNNER_TEMP/null-native"
+          flutter build apk --debug --target-platform android-x64 --target integration_test/foundation_test.dart
+          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/null-native/foundation.apk"
+          flutter build apk --debug --target-platform android-x64 --target integration_test/crypto_test.dart
+          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/null-native/crypto.apk"
+          flutter build apk --debug --target-platform android-arm64
+          (cd android && bash gradlew --stop)
+          df -h /
+          free -h
+      - name: Boot Android emulator
+        if: matrix.platform == 'android'
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd null_ci -port 5554 -memory 1536 -cores 2 -no-window -no-audio -no-snapshot -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
           for attempt in {1..120}; do
             if ! kill -0 "$emulator_pid" 2>/dev/null; then
@@ -121,15 +138,24 @@ jobs:
           echo 'Android emulator did not boot' >&2
           tail -n 80 "$RUNNER_TEMP/emulator.log"
           exit 1
-      - name: Android native runtime smoke and preview build
+      - name: Android native runtime smoke
         if: matrix.platform == 'android'
         working-directory: app
         run: |
           # Use the SDK driver result channel and reject an empty test response.
           # pipefail preserves failures; only loopback debug URLs are redacted.
-          flutter --quiet drive --driver=test_driver/foundation_driver.dart --target=integration_test/foundation_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
-          flutter --quiet drive --driver=test_driver/crypto_driver.dart --target=integration_test/crypto_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
-          flutter build apk --debug --target-platform android-arm64
+          flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/foundation.apk" --driver=test_driver/foundation_driver.dart --target=integration_test/foundation_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
+          flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/crypto.apk" --driver=test_driver/crypto_driver.dart --target=integration_test/crypto_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
+      - name: Android failure diagnostics
+        if: failure() && matrix.platform == 'android'
+        run: |
+          df -h /
+          free -h
+          adb devices -l || true
+          if [ -f "$RUNNER_TEMP/emulator.log" ]; then
+            tail -n 100 "$RUNNER_TEMP/emulator.log"
+          fi
+          ps -eo pid,ppid,rss,comm --sort=-rss | head -n 20 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: null-${{ matrix.platform }}-preview

@@ -15,6 +15,8 @@ No package upgrades: sodium 4.1.5+3 supplies crypto. The native test driver uses
 
 Phone debug sample: vault creation 383 ms, unlock 240 ms. These include adapter overhead and are single samples, not a release benchmark. Normal foundation preview restored after testing.
 
+CI follow-up: the hosted Android emulator went offline as its native test began. The Flutter template allowed an 8 GiB Gradle heap plus 4 GiB metaspace while the emulator was running. Gradle now uses a 2 GiB heap/1 GiB metaspace and two workers; CI builds all APKs and stops Gradle before booting a 1536 MiB emulator. Both native tests still require explicit completion evidence. The prebuilt-APK path passed on the physical phone (`Native crypto check: 1 passed.`, exit 0; 313 ms create / 221 ms unlock); normal preview restored. Memory contention is a suspected cause of the offline emulator, not a proven diagnosis; failure diagnostics now report emulator/resource state.
+
 Linux native compilation emitted upstream SIGABRT-handler/linker-option warnings; builds and tests completed successfully. WSL Ubuntu 26.04 is supplementary; hosted Ubuntu 24.04 checks of these changes have not run.
 
 Tests were written and observed failing before implementation. Coverage includes published Argon2id/HKDF/AEAD vectors, wrong credentials, ciphertext/context/header tampering, malformed/oversized input, unknown formats, fresh nonces, password changes preserving records, recovery, domain separation, concurrent KDF rejection, stale/different headers, and lock during KDF. Only synthetic data/public vectors were used. The native driver requires explicit completion evidence and fails on empty results.
