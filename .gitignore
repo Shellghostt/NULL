@@ -6,6 +6,7 @@ node_modules/
 .wrangler/
 target/
 .cache/
+.local/
 coverage/
 *.log
 *.sqlite

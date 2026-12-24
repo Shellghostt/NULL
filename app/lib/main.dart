@@ -12,6 +12,8 @@ import 'src/item_editor.dart';
 import 'src/secure_clipboard.dart';
 import 'src/vault_controller.dart';
 import 'src/vault_screen.dart';
+import 'src/vault_documents.dart';
+import 'src/data_tools_screen.dart';
 
 final vaultControllerProvider = Provider<VaultController>((ref) {
   final controller = VaultController();
@@ -26,8 +28,13 @@ void main() {
 }
 
 class NullApp extends ConsumerStatefulWidget {
-  const NullApp({super.key, this.initialTheme = ThemeMode.dark});
+  const NullApp({
+    super.key,
+    this.initialTheme = ThemeMode.dark,
+    this.documents,
+  });
   final ThemeMode initialTheme;
+  final VaultDocuments? documents;
   @override
   ConsumerState<NullApp> createState() => _NullAppState();
 }
@@ -37,6 +44,7 @@ class _NullAppState extends ConsumerState<NullApp> with WidgetsBindingObserver {
   late final GoRouter _router;
   late ThemeMode _theme;
   final _clipboard = SecureClipboard();
+  late final VaultDocuments _documents;
   final _vaultKey = GlobalKey<VaultScreenState>();
   bool _privacyReady = !Platform.isAndroid;
   bool _privacyFailed = false;
@@ -44,6 +52,7 @@ class _NullAppState extends ConsumerState<NullApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _theme = widget.initialTheme;
+    _documents = widget.documents ?? VaultDocuments();
     _controller = ref.read(vaultControllerProvider);
     _controller.addListener(_changed);
     WidgetsBinding.instance.addObserver(this);
@@ -63,6 +72,7 @@ class _NullAppState extends ConsumerState<NullApp> with WidgetsBindingObserver {
           case VaultStage.failure:
             return path == '/' ? null : '/';
           case VaultStage.setup:
+            return path == '/setup' || path == '/restore' ? null : '/setup';
           case VaultStage.recovery:
             return path == '/setup' ? null : '/setup';
           case VaultStage.locked:
@@ -75,6 +85,28 @@ class _NullAppState extends ConsumerState<NullApp> with WidgetsBindingObserver {
         }
       },
       routes: [
+        GoRoute(
+          path: '/tools',
+          pageBuilder: (context, state) => page(
+            state,
+            DataToolsScreen(
+              controller: _controller,
+              clipboard: _clipboard,
+              documents: _documents,
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/restore',
+          pageBuilder: (context, state) => page(
+            state,
+            RestoreBackupScreen(
+              controller: _controller,
+              clipboard: _clipboard,
+              documents: _documents,
+            ),
+          ),
+        ),
         for (final path in ['/', '/setup', '/unlock'])
           GoRoute(
             path: path,
@@ -82,6 +114,7 @@ class _NullAppState extends ConsumerState<NullApp> with WidgetsBindingObserver {
               state,
               AuthScreen(
                 controller: _controller,
+                documents: _documents,
                 clipboard: _clipboard,
                 onTheme: _toggleTheme,
               ),
@@ -93,6 +126,7 @@ class _NullAppState extends ConsumerState<NullApp> with WidgetsBindingObserver {
             state,
             VaultScreen(
               key: _vaultKey,
+              initialItemId: state.uri.queryParameters['item'],
               controller: _controller,
               clipboard: _clipboard,
               onTheme: _toggleTheme,
@@ -171,6 +205,7 @@ class _NullAppState extends ConsumerState<NullApp> with WidgetsBindingObserver {
     _controller.removeListener(_changed);
     SecureClipboard.channel.setMethodCallHandler(null);
     _clipboard.dispose();
+    if (widget.documents == null) _documents.dispose();
     _router.dispose();
     super.dispose();
   }

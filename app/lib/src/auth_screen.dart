@@ -6,6 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../design/vault_theme.dart';
 import 'secure_clipboard.dart';
 import 'secure_editing.dart';
+import 'vault_documents.dart';
+
+import 'package:go_router/go_router.dart';
+
 import 'vault_controller.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -14,10 +18,12 @@ class AuthScreen extends StatefulWidget {
     required this.controller,
     required this.clipboard,
     required this.onTheme,
+    required this.documents,
   });
   final VaultController controller;
   final SecureClipboard clipboard;
   final VoidCallback onTheme;
+  final VaultDocuments documents;
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
@@ -35,6 +41,7 @@ class _AuthScreenState extends State<AuthScreen> {
     super.initState();
     _generation = widget.controller.viewGeneration;
     widget.controller.addListener(_changed);
+    widget.documents.addListener(_changed);
   }
 
   void _changed() {
@@ -55,6 +62,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void dispose() {
     widget.controller.removeListener(_changed);
+    widget.documents.removeListener(_changed);
     _password.clear();
     _confirmation.clear();
     _password.dispose();
@@ -142,6 +150,10 @@ class _AuthScreenState extends State<AuthScreen> {
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 12),
+                          if (controller.restoring)
+                            Text(
+                              'Restoring ${controller.restoreCount} items. This is the new local recovery key; your backup password stays unchanged.',
+                            ),
                           Text(
                             'Keep this key somewhere safe. Recovery also needs your encrypted vault data. Losing both your password and this key makes recovery impossible.',
                             style: TextStyle(color: c.muted, height: 1.6),
@@ -346,6 +358,22 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                           ),
                         ],
+                        if (setup) ...[
+                          const SizedBox(height: 16),
+                          TextButton.icon(
+                            key: const ValueKey('restore-backup'),
+                            onPressed: controller.busy
+                                ? null
+                                : () => context.push('/restore'),
+                            icon: const Icon(Icons.restore),
+                            label: const Text('Restore encrypted backup'),
+                          ),
+                        ],
+                        if (widget.documents.message != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: Text(widget.documents.message!),
+                          ),
                         if (controller.error != null &&
                             stage != VaultStage.failure) ...[
                           const SizedBox(height: 16),

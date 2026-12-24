@@ -6,6 +6,7 @@ import 'package:sodium/sodium_sumo.dart';
 
 import 'local_vault_database.dart';
 import 'vault_crypto.dart';
+import 'vault_tools.dart';
 
 final class VaultStorageException implements Exception {
   const VaultStorageException();
@@ -49,6 +50,7 @@ const _fieldNames = {
   'privateKey',
   'publicKey',
   'passphrase',
+  'totp',
 };
 const _unchanged = Object();
 
@@ -75,6 +77,14 @@ final class VaultItem {
         (type == 'folder' && fields.isNotEmpty))
       throw const VaultDataException();
     if (folderId != null) _identifier(folderId!);
+    if ((fields['totp'] ?? '').isNotEmpty) {
+      try {
+        if (type != 'login') throw const VaultDataException();
+        TotpConfig.parse(fields['totp']!);
+      } catch (_) {
+        throw const VaultDataException();
+      }
+    }
   }
   final String id;
   final String type;
@@ -102,7 +112,7 @@ final class VaultItem {
     favourite: favourite ?? this.favourite,
   );
 
-  Uint8List _encode() => Uint8List.fromList(
+  Uint8List encodePayload() => Uint8List.fromList(
     utf8.encode(
       jsonEncode({
         'v': 1,
@@ -115,7 +125,7 @@ final class VaultItem {
     ),
   );
 
-  factory VaultItem._decode(String id, String type, Uint8List plaintext) {
+  factory VaultItem.decodePayload(String id, String type, Uint8List plaintext) {
     try {
       final value = jsonDecode(utf8.decode(plaintext));
       const keys = {'v', 'title', 'fields', 'folderId', 'tags', 'favourite'};
@@ -251,6 +261,67 @@ final class LocalVault {
     }),
   );
 
+  static void validateItems(List<VaultItem> items) {
+    if (items.length > 10000) throw const VaultDataException();
+    final values = {for (final item in items) item.id: item};
+    if (values.length != items.length) throw const VaultDataException();
+    _validateTree(values);
+  }
+
+  /// Install an authenticated snapshot into a never-initialized destination.
+  Future<void> initializeCreated(CreatedVault created, List<VaultItem> items) {
+    final epoch = _epoch;
+    final snapshot = items.toList();
+    return _serial(() async {
+      if (epoch != _epoch) throw const VaultLockedException();
+      validateItems(snapshot);
+      final records = <EncryptedRecord>[];
+      for (final item in snapshot) {
+        final payload = item.encodePayload();
+        try {
+          records.add(created.unlocked.sealRecord(item.id, item.type, payload));
+        } finally {
+          payload.fillRange(0, payload.length, 0);
+        }
+      }
+      await _database.transaction(() async {
+        if (epoch != _epoch) throw const VaultLockedException();
+        if (await exists) throw const VaultStorageException();
+        await _database
+            .into(_database.localVaultHeaders)
+            .insert(
+              LocalVaultHeadersCompanion.insert(
+                id: const Value(1),
+                header: created.header.encode(),
+              ),
+            );
+        for (final record in records) {
+          final envelope = record.encode();
+          await _database
+              .into(_database.localVaultRecords)
+              .insert(
+                LocalVaultRecordsCompanion.insert(
+                  id: record.recordId,
+                  envelope: envelope,
+                  revision: 1,
+                ),
+              );
+          await _database
+              .into(_database.localVaultOutbox)
+              .insert(
+                LocalVaultOutboxCompanion.insert(
+                  operationId: _newId(),
+                  recordId: record.recordId,
+                  envelope: envelope,
+                  revision: 1,
+                  deleted: false,
+                ),
+              );
+        }
+      });
+    }).whenComplete(snapshot.clear);
+  }
+
   Future<LocalVaultSession> unlock(Uint8List password) async {
     _available();
     if (_unlocking || _session != null) throw const VaultStorageException();
@@ -275,9 +346,11 @@ final class LocalVault {
         if (current.header != headerRow.header)
           throw const VaultChangedException();
         if (current.generation < 0) throw const VaultDataException();
-        final records = await (_database.select(
-          _database.localVaultRecords,
-        )..limit(10001)).get();
+        final records =
+            await (_database.select(_database.localVaultRecords)
+                  ..where((row) => row.deleted.equals(false))
+                  ..limit(10001))
+                .get();
         return (current.generation, records);
       });
       final rows = snapshot.$2;
@@ -287,7 +360,11 @@ final class LocalVault {
         final record = EncryptedRecord.decode(row.envelope);
         final plaintext = unlocked.openRecord(record, row.id, record.type);
         try {
-          cache[row.id] = VaultItem._decode(row.id, record.type, plaintext);
+          cache[row.id] = VaultItem.decodePayload(
+            row.id,
+            record.type,
+            plaintext,
+          );
         } finally {
           plaintext.fillRange(0, plaintext.length, 0);
         }
@@ -426,16 +503,24 @@ final class LocalVaultSession {
         .toList(growable: false);
   }
 
-  Future<void> put(VaultItem item) => _owner._serial(() async {
+  Future<void> put(VaultItem item) => putAll([item]);
+
+  Future<void> putAll(List<VaultItem> items) => _owner._serial(() async {
     _active();
-    if (_cache[item.id] case final existing? when existing.type != item.type) {
-      throw const VaultDataException();
+    final changed = <String, VaultItem>{};
+    for (final item in items) {
+      if (changed.containsKey(item.id) ||
+          (_cache[item.id] != null && _cache[item.id]!.type != item.type)) {
+        throw const VaultDataException();
+      }
+      changed[item.id] = item;
     }
-    final next = {..._cache, item.id: item};
+    final next = {..._cache, ...changed};
+    if (next.length > 10000) throw const VaultDataException();
     LocalVault._validateTree(next);
-    await _persist({item.id: item}, const {});
+    await _persist(changed, const {});
     _active();
-    _cache[item.id] = item;
+    _cache.addAll(changed);
   });
 
   Future<void> remove(String id) => _owner._serial(() async {
@@ -463,7 +548,7 @@ final class LocalVaultSession {
   ) async {
     final encrypted = <String, String>{};
     for (final item in changed.values) {
-      final plaintext = item._encode();
+      final plaintext = item.encodePayload();
       try {
         encrypted[item.id] = _key!
             .sealRecord(item.id, item.type, plaintext)
