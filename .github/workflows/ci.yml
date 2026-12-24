@@ -130,6 +130,8 @@ jobs:
             cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/null-native/local-vault.apk"
             flutter build apk --debug --target-platform android-x64 --target integration_test/vault_ui_test.dart
             cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/null-native/vault-ui.apk"
+            flutter build apk --debug --target-platform android-x64 --target integration_test/data_tools_test.dart
+            cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/null-native/data-tools.apk"
           fi
           flutter build apk --debug --target-platform android-arm64
           (cd android && bash gradlew --stop)
@@ -166,6 +168,7 @@ jobs:
           flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/crypto.apk" --driver=test_driver/crypto_driver.dart --target=integration_test/crypto_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
           flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/local-vault.apk" --driver=test_driver/local_vault_driver.dart --target=integration_test/local_vault_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
           flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/vault-ui.apk" --driver=test_driver/vault_ui_driver.dart --target=integration_test/vault_ui_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
+          flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/data-tools.apk" --driver=test_driver/data_tools_driver.dart --target=integration_test/data_tools_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
       - name: Android failure diagnostics
         if: failure() && matrix.platform == 'android'
         run: |

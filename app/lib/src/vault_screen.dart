@@ -6,6 +6,7 @@ import '../design/vault_theme.dart';
 import 'item_editor.dart';
 import 'secure_clipboard.dart';
 import 'vault_controller.dart';
+import 'totp_code.dart';
 
 class VaultScreen extends StatefulWidget {
   const VaultScreen({
@@ -13,10 +14,12 @@ class VaultScreen extends StatefulWidget {
     required this.controller,
     required this.clipboard,
     required this.onTheme,
+    this.initialItemId,
   });
   final VaultController controller;
   final SecureClipboard clipboard;
   final VoidCallback onTheme;
+  final String? initialItemId;
   @override
   State<VaultScreen> createState() => VaultScreenState();
 }
@@ -31,6 +34,29 @@ class VaultScreenState extends State<VaultScreen> {
   void initState() {
     super.initState();
     widget.controller.addListener(_controllerChanged);
+    _acceptSelection(widget.initialItemId);
+  }
+
+  void _acceptSelection(String? id) {
+    if (id == null || !widget.controller.isUnlocked) return;
+    for (final item in widget.controller.items) {
+      if (item.id != id) continue;
+      _selected = id;
+      _view = 'detail';
+      _search.clear();
+      _filter = item.type == 'folder'
+          ? (item.folderId == null ? 'folders' : 'folder:${item.folderId}')
+          : 'all';
+      break;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant VaultScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialItemId != widget.initialItemId) {
+      _acceptSelection(widget.initialItemId);
+    }
   }
 
   void _controllerChanged() {
@@ -805,6 +831,18 @@ class VaultScreenState extends State<VaultScreen> {
         Text('Settings', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 24),
         ListTile(
+          key: const ValueKey('open-data-tools'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.import_export),
+          title: const Text('Backup and data tools'),
+          subtitle: const Text(
+            'Encrypted backup, CSV import, password generator',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/tools'),
+        ),
+        const Divider(),
+        ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.brightness_6_outlined),
           title: const Text('Colour theme'),
@@ -852,7 +890,7 @@ class VaultScreenState extends State<VaultScreen> {
         ),
         const SizedBox(height: 24),
         Text(
-          'Development preview. Use synthetic data only. Backups, sync, and biometric unlock are not available in this milestone.',
+          'Development preview. Use synthetic data only. Sync, autofill, and biometric unlock are not available in this milestone.',
           style: TextStyle(color: c.muted, height: 1.6),
         ),
         const SizedBox(height: 24),
@@ -1175,6 +1213,7 @@ class _VaultDetailState extends State<VaultDetail> {
     return ColoredBox(
       color: c.surface,
       child: ListView(
+        key: const ValueKey('item-detail-scroll'),
         padding: EdgeInsets.all(c.phone ? 24 : 40),
         children: [
           Row(
@@ -1283,6 +1322,13 @@ class _VaultDetailState extends State<VaultDetail> {
               ),
               const Divider(height: 1),
             ],
+          if ((item.fields['totp'] ?? '').isNotEmpty)
+            TotpCode(
+              key: ValueKey('totp-${item.id}'),
+              input: item.fields['totp']!,
+              controller: widget.controller,
+              clipboard: widget.clipboard,
+            ),
           if (item.tags.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),

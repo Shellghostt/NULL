@@ -6,6 +6,7 @@ import '../design/vault_theme.dart';
 import 'vault_controller.dart';
 import 'secure_clipboard.dart';
 import 'secure_editing.dart';
+import 'password_generator_dialog.dart';
 
 const itemTypeLabels = {
   'login': 'Login',
@@ -23,10 +24,11 @@ const itemFieldLabels = {
   'privateKey': 'Private key',
   'publicKey': 'Public key',
   'passphrase': 'Passphrase',
+  'totp': 'TOTP secret or otpauth URI',
 };
-const secretFields = {'password', 'apiKey', 'privateKey', 'passphrase'};
+const secretFields = {'password', 'apiKey', 'privateKey', 'passphrase', 'totp'};
 List<String> fieldsForType(String type) => switch (type) {
-  'login' => ['username', 'password', 'website', 'note'],
+  'login' => ['username', 'password', 'website', 'totp', 'note'],
   'note' => ['note'],
   'apiKey' => ['apiKey', 'website', 'note'],
   'sshKey' => ['privateKey', 'publicKey', 'passphrase', 'note'],
@@ -118,6 +120,24 @@ class _ItemEditorState extends State<ItemEditor> {
     widget.controller.touch();
   }
 
+  Future<void> _generatePassword() async {
+    final epoch = widget.controller.viewGeneration;
+    final value = await showDialog<String>(
+      context: context,
+      builder: (_) => PasswordGeneratorDialog(
+        controller: widget.controller,
+        clipboard: widget.clipboard,
+      ),
+    );
+    if (value != null &&
+        mounted &&
+        widget.controller.isUnlocked &&
+        epoch == widget.controller.viewGeneration) {
+      _fields['password']!.text = value;
+      _changed();
+    }
+  }
+
   Future<void> _cancel() async {
     if (_dirty) {
       final discard = await showDialog<bool>(
@@ -185,11 +205,9 @@ class _ItemEditorState extends State<ItemEditor> {
       setState(() => _leaving = true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          if (context.canPop()) {
-            context.pop(_id);
-          } else {
-            context.go('/vault');
-          }
+          context.go(
+            Uri(path: '/vault', queryParameters: {'item': _id}).toString(),
+          );
         }
       });
     } else {
@@ -246,6 +264,7 @@ class _ItemEditorState extends State<ItemEditor> {
             child: Form(
               key: _form,
               child: ListView(
+                key: const ValueKey('item-editor-scroll'),
                 padding: const EdgeInsets.all(24),
                 children: [
                   SecureEditing(
@@ -358,11 +377,33 @@ class _ItemEditorState extends State<ItemEditor> {
                               : null,
                         ),
                         onChanged: (_) => _changed(),
-                        validator: (value) => (value?.length ?? 0) > 65536
-                            ? 'Keep this field under 65,536 characters.'
-                            : null,
+                        validator: (value) {
+                          if ((value?.length ?? 0) > 65536) {
+                            return 'Keep this field under 65,536 characters.';
+                          }
+                          if (name == 'totp' && (value ?? '').isNotEmpty) {
+                            try {
+                              TotpConfig.parse(value!);
+                            } catch (_) {
+                              return 'Enter a supported Base32 seed or TOTP URI.';
+                            }
+                          }
+                          return null;
+                        },
                       ),
                     ),
+                    if (name == 'password')
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          key: const ValueKey('generate-password'),
+                          onPressed: widget.controller.busy
+                              ? null
+                              : _generatePassword,
+                          icon: const Icon(Icons.auto_awesome_outlined),
+                          label: const Text('Generate password'),
+                        ),
+                      ),
                   ],
                   const SizedBox(height: 20),
                   DropdownButtonFormField<String>(

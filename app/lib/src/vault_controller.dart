@@ -37,12 +37,15 @@ class VaultController extends ChangeNotifier {
   LocalVault? _store;
   LocalVaultSession? _session;
   CreatedVault? _prepared;
+  List<VaultItem>? _restoreItems;
+  List<VaultItem>? _exportItems;
   String? _recovery;
   Timer? _idle;
   bool _disposed = false;
   bool _started = false;
   bool _hasVault = false;
   bool _busy = false;
+  bool _pendingCommit = false;
   int _epoch = 0;
   Future<void>? _closing;
   VaultStage _stage = VaultStage.loading;
@@ -57,7 +60,9 @@ class VaultController extends ChangeNotifier {
     _notify();
   }
 
-  bool get busy => _busy;
+  bool get busy => _busy || _pendingCommit;
+  bool get restoring => _restoreItems != null;
+  int get restoreCount => _restoreItems?.length ?? 0;
   bool get isUnlocked => _stage == VaultStage.unlocked;
   int get viewGeneration => _epoch;
   String? get recoveryKey => _stage == VaultStage.recovery ? _recovery : null;
@@ -95,7 +100,7 @@ class VaultController extends ChangeNotifier {
 
   /// Consumes/clears the supplied password bytes, including failure paths.
   Future<bool> prepareVault(Uint8List password) async {
-    if (_disposed || _busy || _stage != VaultStage.setup) {
+    if (_disposed || busy || _stage != VaultStage.setup) {
       password.fillRange(0, password.length, 0);
       return false;
     }
@@ -120,6 +125,7 @@ class VaultController extends ChangeNotifier {
       _prepared = created;
       created = null;
       _stage = VaultStage.recovery;
+      touch();
       return true;
     } catch (_) {
       if (!_disposed && epoch == _epoch) {
@@ -139,18 +145,23 @@ class VaultController extends ChangeNotifier {
 
   Future<bool> confirmRecovery() async {
     if (_disposed ||
-        _busy ||
+        busy ||
         _stage != VaultStage.recovery ||
         _prepared == null) {
       return false;
     }
     final epoch = _epoch;
     final header = _prepared!.header;
+    _pendingCommit = true;
     _busy = true;
     _error = null;
     _notify();
     try {
-      await _store!.initialize(header);
+      if (_restoreItems case final items?) {
+        await _store!.initializeCreated(_prepared!, items);
+      } else {
+        await _store!.initialize(header);
+      }
       _hasVault = true;
       _discardRecovery();
       if (_disposed) return false;
@@ -163,13 +174,14 @@ class VaultController extends ChangeNotifier {
       }
       return false;
     } finally {
+      _pendingCommit = false;
       _busy = false;
       _notify();
     }
   }
 
   Future<bool> unlock(Uint8List password) async {
-    if (_disposed || _busy || _stage != VaultStage.locked) {
+    if (_disposed || busy || _stage != VaultStage.locked) {
       password.fillRange(0, password.length, 0);
       return false;
     }
@@ -205,41 +217,135 @@ class VaultController extends ChangeNotifier {
   }
 
   Future<bool> save(VaultItem item) => _mutate(() => _session!.put(item));
+  Future<bool> importCsv(VaultCsvPreview preview) =>
+      _mutate(() => _session!.putAll(preview.materialize(_session!)));
+
+  Future<Uint8List?> exportBackup(Uint8List password) async {
+    if (_disposed || !isUnlocked || busy) {
+      password.fillRange(0, password.length, 0);
+      return null;
+    }
+    final epoch = _epoch;
+    final items = _exportItems = this.items.toList();
+    _busy = true;
+    _error = null;
+    touch();
+    _notify();
+    try {
+      return await VaultBackup.encode(
+        items,
+        password,
+        isActive: () => !_disposed && epoch == _epoch && isUnlocked,
+      );
+    } catch (_) {
+      if (!_disposed && epoch == _epoch) {
+        _error = 'Could not create the encrypted backup. Try again.';
+      }
+      return null;
+    } finally {
+      password.fillRange(0, password.length, 0);
+      items.clear();
+      if (identical(_exportItems, items)) _exportItems = null;
+      if (epoch == _epoch) {
+        _busy = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<bool> prepareRestore(
+    Uint8List archive,
+    Uint8List backupPassword,
+    Uint8List newPassword,
+  ) async {
+    if (_disposed || busy || _stage != VaultStage.setup) {
+      backupPassword.fillRange(0, backupPassword.length, 0);
+      newPassword.fillRange(0, newPassword.length, 0);
+      return false;
+    }
+    final epoch = ++_epoch;
+    _busy = true;
+    _error = null;
+    _notify();
+    VaultBackupSnapshot? snapshot;
+    try {
+      snapshot = await VaultBackup.decode(
+        archive,
+        backupPassword,
+        isActive: () =>
+            !_disposed && epoch == _epoch && _stage == VaultStage.setup,
+      );
+      if (_disposed || epoch != _epoch) return false;
+      _busy = false;
+      final prepared = await prepareVault(newPassword);
+      if (!prepared ||
+          _disposed ||
+          _epoch != epoch + 1 ||
+          _stage != VaultStage.recovery) {
+        return false;
+      }
+      _restoreItems = snapshot.items.toList();
+      _notify();
+      return true;
+    } catch (_) {
+      if (!_disposed && epoch == _epoch) _error = 'Could not authenticate this backup. Check its password and format.';
+      return false;
+    } finally {
+      snapshot?.dispose();
+      backupPassword.fillRange(0, backupPassword.length, 0);
+      newPassword.fillRange(0, newPassword.length, 0);
+      if (_epoch == epoch) {
+        _busy = false;
+        _notify();
+      }
+    }
+  }
+
   Future<bool> remove(String id) => _mutate(() => _session!.remove(id));
   Future<bool> _mutate(Future<void> Function() action) async {
-    if (_disposed || !isUnlocked || _busy) return false;
+    if (_disposed || !isUnlocked || busy) return false;
+    final epoch = _epoch;
     _busy = true;
     _error = null;
     touch();
     _notify();
     try {
       await action();
-      return isUnlocked;
+      return epoch == _epoch && isUnlocked;
     } on VaultChangedException {
-      lock(message: 'This vault changed in another window. Unlock it again.');
+      if (epoch == _epoch) {
+        lock(message: 'This vault changed in another window. Unlock it again.');
+      }
       return false;
     } on VaultLockedException {
-      lock();
+      if (epoch == _epoch) lock();
       return false;
     } on VaultDataException {
-      _error = 'Check the item fields and folder selection.';
+      if (epoch == _epoch) {
+        _error = 'Check the item fields and folder selection.';
+      }
       return false;
     } catch (_) {
-      _error = 'Could not save your change. Try again.';
+      if (epoch == _epoch) _error = 'Could not save your change. Try again.';
       return false;
     } finally {
-      _busy = false;
-      _notify();
+      if (epoch == _epoch) {
+        _busy = false;
+        _notify();
+      }
     }
   }
 
   void touch() {
-    if (!isUnlocked || _disposed) return;
+    if ((!isUnlocked && _stage != VaultStage.recovery) || _disposed) return;
     _idle?.cancel();
     _idle = _timerFactory(const Duration(minutes: 5), lock);
   }
 
   void _discardRecovery() {
+    _idle?.cancel();
+    _restoreItems?.clear();
+    _restoreItems = null;
     _prepared?.unlocked.dispose();
     _prepared?.recoveryKey.dispose();
     _prepared = null;
@@ -249,6 +355,8 @@ class VaultController extends ChangeNotifier {
   void lock({String? message}) {
     if (_disposed) return;
     _epoch++;
+    _exportItems?.clear();
+    _exportItems = null;
     _idle?.cancel();
     _session = null;
     _store?.lock();
