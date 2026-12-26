@@ -136,6 +136,10 @@ Current user override: routine PR CI builds Android and uses the authorized phys
 - On a named physical mid-range Android device, profile 1,000 synthetic items. Target at least 95% of steady-state scrolling frames within 16.7 ms; report missed frames and interaction latency separately.
 - Run KDF work outside the UI isolate, build lists lazily, and avoid retaining decrypted detail views after lock.
 - Use separate development and production cloud resources. Document quotas, backup procedures, schema migration, and recovery from failed deployment. Confirm the current limits from official sources rather than assuming free-tier feasibility.
+- NULL must run on free tiers only. Do not solve capacity issues by upgrading
+  Workers/D1 or enabling paid features. Use bounded chunk transport for large
+  encrypted records, conservative admission/storage budgets, and retry/backoff
+  without discarding pending edits. Validate actual deployed CPU and quotas.
 - Keep telemetry off in v1.
 - Use only fake vault data until independent crypto, sync, and autofill review is complete and backup restoration has passed.
 

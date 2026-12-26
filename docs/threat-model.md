@@ -1,4 +1,4 @@
-# NULL threat model (Milestone 2 preview)
+# NULL threat model (development preview)
 
 ## Assets, actors, and boundaries
 
@@ -10,20 +10,20 @@ The device OS, application binary, native dependency distribution, and unlocked 
 
 ## What exists now
 
-- The app has local setup, recovery-key acknowledgement, password unlock, encrypted CRUD, folders/tags/favourites and memory-only search. The core implements [crypto-v1.md](crypto-v1.md); the UI does not yet expose recovery restore or password changes. No account, import, backup or synchronization is implemented.
+- The app has local setup, recovery-key acknowledgement, password unlock, encrypted CRUD, folders/tags/favourites and memory-only search. It also has independently encrypted backups/fresh-vault restoration, local CSV preview/import, password generation and TOTP. The core implements [crypto-v1.md](crypto-v1.md). Application cloud sync, biometric unlock and autofill remain future milestones.
 - [Local storage](local-vault-v1.md) encrypts titles, fields, folder links, tags and favourites before a SQLite transaction saves the envelope and local outbox together. Opaque IDs, types, ciphertext sizes, revisions and tombstone flags remain visible. Header generations reject stale local writers; this is not authenticated rollback protection.
 - Lock disposes native key handles and drops decrypted caches, search, detail and editor state. Late unlock results cannot republish a session. Immutable Dart strings, IME/OS memory and clipboard history cannot be reliably erased. Android blocks screenshots before credential input. Desktop capture protection is not promised.
 - Explicit copy controls and editor field copy/cut use sensitive Android clipboard metadata and conditional 30-second clearing, also attempted on lock. The OS can deny background clipboard access, and history/managers may retain copies. Master-password copy is disabled; paste is supported.
 - Inactivity locks after five minutes. Android backgrounding locks through lifecycle/native notifications. Windows session-lock/suspend notifications and supported Linux screensaver/logind signals request a lock; unavailable desktop session notifications are disclosed in Settings. OS event behavior still needs manual desktop acceptance before release.
 - The separate foundation check persists only the literal `NULL public foundation probe` in a dedicated SQLite file. It closes and reopens that database before reporting readiness. This unencrypted probe is not a vault or a format to extend into one.
-- The Worker exposes only GET /health, reading a synthetic D1 marker. All other paths return 404, non-GET health requests return 405, and unavailable D1 returns a generic 503. No request bodies, database errors, secrets, or account data are returned or logged by application code.
+- The Worker implements single-owner enrolment, derived-credential Basic authentication, expiring hashed Bearer sessions, device revocation, conditional encrypted mutations, immutable change history, retained tombstones, and credential/recovery replacement. SQL gates recheck authorization inside atomic D1 batches, including operation retries. Public health checks share the global admission budget. See [the server contract](../server/README.md) for wire formats, bounds and failure behavior. Request bodies, credentials and provider exceptions are never logged by application code; responses contain only the intended encrypted envelopes and necessary metadata.
 - Local development binds to loopback. Wrangler uses a synthetic database ID; no real database or deployment is configured. Observability is disabled.
 - The UI and native runners display NULL. Package/application identifiers are development placeholders pending release review.
 - Preview Android APKs use development signing. They must not be presented as production releases.
 
 ## Required controls before later milestones
 
-Milestone 1 contracts are in crypto-v1.md and [auth-v1.md](auth-v1.md). Account recovery design covers new-device server access separately from local vault-key recovery; its endpoints remain Milestone 4 work. Independent review is still required. Callers must clear input/plaintext buffers and dispose unlocked/recovery/authentication handles. KDF runs off the UI isolate with one in-flight request per core isolate, a fixed 64 MiB/3-operation profile, and bounded password length. No complete managed-memory erasure guarantee is made.
+Milestone 1 contracts are in crypto-v1.md and [auth-v1.md](auth-v1.md). Server recovery endpoints restore account access separately from local vault-key recovery; connecting them to the app remains Milestone 5 work. Independent review is still required. Callers must clear input/plaintext buffers and dispose unlocked/recovery/authentication handles. KDF runs off the UI isolate with one in-flight request per core isolate, a fixed 64 MiB/3-operation profile, and bounded password length. No complete managed-memory erasure guarantee is made.
 
 The foundation probe remains a separate synthetic-only test database. Native vault integration tests use newly created temporary synthetic databases, then remove them. SQL statements and exception details are never logged by application code.
 

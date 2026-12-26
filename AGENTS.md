@@ -2,11 +2,16 @@
 
 Read docs/plan.md and docs/milestone-0.md before implementation. Work on the approved milestone only; report checks, commit, and stop for user review. Do not push, create remote resources, or publish releases without authorization.
 
-Current user steering: Milestones 1 and 2 were merged by the owner; Milestone 2's four CI jobs passed. Milestone 3 (backup/data tools) is authorized on milestone/3-backup-tools. Approved M3 additions: crypto 3.0.8, csv 8.2.0, file_selector 1.1.0. Every milestone requires its own branch and PR; the owner handles merges. Never commit directly to main. Keep updates brief and do not describe pending or failed checks as passed. Keep new milestone reports/evidence local (ignored .local/) rather than uploading them to GitHub; consolidate public documentation at full release.
+Current user steering: Milestones 1–3 were merged by the owner. Milestone 4 (sync server) is authorized on milestone/4-sync-server. Approved M4 direct dependencies: serde 1.0.230 and serde_json 1.0.157, already resolved in Cargo.lock. Every milestone requires its own branch and PR; the owner handles merges. Never commit directly to main. Keep updates brief and do not describe pending or failed checks as passed. Keep new milestone reports/evidence local (ignored .local/) rather than uploading them to GitHub; consolidate public documentation at full release.
 
 Latest validation preference: use the user's authorized phone for Android runtime tests. Defer the GitHub Android emulator run until later. Routine PR CI builds Android without starting an emulator; manual workflow_dispatch with android_emulator=true retains that check. Android 10 emulator acceptance remains deferred, not passed. Cloudflare foundation checks passed and temporary resources were removed.
 
 If only the GitHub Android emulator check is still running, stop the local shell watcher without cancelling the remote job; the owner will report its result. Release planning includes the owner's request to register on PyPI after the project is finished. Determine a legitimate Python distribution/companion and name then; do not publish or reserve a placeholder package now.
+
+The owner requires free tier only for NULL. Use Cloudflare Workers Free/D1 Free;
+never upgrade a subscription, enable paid features, or raise CPU allowances as
+a fallback. Keep requests, pages, uploads and rate-limit writes bounded, measure
+actual deployed resource usage, and preserve encrypted pending edits on quotas.
 
 ## Layout and commands
 
