@@ -8,6 +8,8 @@ import 'local_vault_database.dart';
 import 'vault_crypto.dart';
 import 'vault_tools.dart';
 
+part 'vault_sync_storage.dart';
+
 final class VaultStorageException implements Exception {
   const VaultStorageException();
   @override
@@ -54,6 +56,39 @@ const _fieldNames = {
 };
 const _unchanged = Object();
 
+/// Encrypted annotation, replicated with the record rather than its title.
+final class VaultReview {
+  VaultReview({
+    required this.originalId,
+    this.localDeleted = false,
+    this.kind = 'versions',
+  }) {
+    _identifier(originalId);
+    if (!{'versions', 'folderRepair'}.contains(kind))
+      throw const VaultDataException();
+  }
+  final String originalId, kind;
+  final bool localDeleted;
+  Map<String, Object> toJson() => {
+    'originalId': originalId,
+    'localDeleted': localDeleted,
+    'kind': kind,
+  };
+  factory VaultReview.fromJson(Object? value) {
+    if (value is! Map<String, dynamic> ||
+        value.length != 3 ||
+        value['originalId'] is! String ||
+        value['localDeleted'] is! bool ||
+        value['kind'] is! String)
+      throw const VaultDataException();
+    return VaultReview(
+      originalId: value['originalId'] as String,
+      localDeleted: value['localDeleted'] as bool,
+      kind: value['kind'] as String,
+    );
+  }
+}
+
 /// Secret-bearing strings belong to the unlocked caller; never log this payload.
 final class VaultItem {
   VaultItem({
@@ -64,6 +99,7 @@ final class VaultItem {
     this.folderId,
     List<String> tags = const [],
     this.favourite = false,
+    this.review,
   }) : fields = Map.unmodifiable(fields),
        tags = List.unmodifiable(tags) {
     _identifier(id);
@@ -93,6 +129,7 @@ final class VaultItem {
   final String? folderId;
   final List<String> tags;
   final bool favourite;
+  final VaultReview? review;
 
   VaultItem copyWith({
     String? title,
@@ -100,6 +137,7 @@ final class VaultItem {
     Object? folderId = _unchanged,
     List<String>? tags,
     bool? favourite,
+    Object? review = _unchanged,
   }) => VaultItem(
     id: id,
     type: type,
@@ -110,12 +148,16 @@ final class VaultItem {
         : folderId as String?,
     tags: tags ?? this.tags,
     favourite: favourite ?? this.favourite,
+    review: identical(review, _unchanged)
+        ? this.review
+        : review as VaultReview?,
   );
 
   Uint8List encodePayload() => Uint8List.fromList(
     utf8.encode(
       jsonEncode({
-        'v': 1,
+        'v': review == null ? 1 : 2,
+        if (review != null) 'review': review!.toJson(),
         'title': title,
         'fields': fields,
         'folderId': folderId,
@@ -128,12 +170,20 @@ final class VaultItem {
   factory VaultItem.decodePayload(String id, String type, Uint8List plaintext) {
     try {
       final value = jsonDecode(utf8.decode(plaintext));
-      const keys = {'v', 'title', 'fields', 'folderId', 'tags', 'favourite'};
+      final keys = {
+        'v',
+        'title',
+        'fields',
+        'folderId',
+        'tags',
+        'favourite',
+        if (value is Map && value['v'] == 2) 'review',
+      };
       if (value is! Map<String, dynamic> ||
           value.length != keys.length ||
           !keys.every(value.containsKey) ||
           value['v'] is! int ||
-          value['v'] != 1 ||
+          !{1, 2}.contains(value['v']) ||
           value['title'] is! String ||
           value['fields'] is! Map<String, dynamic> ||
           value['tags'] is! List ||
@@ -149,6 +199,7 @@ final class VaultItem {
         folderId: value['folderId'] as String?,
         tags: List<String>.from(value['tags'] as List),
         favourite: value['favourite'] as bool,
+        review: value['v'] == 2 ? VaultReview.fromJson(value['review']) : null,
       );
     } catch (_) {
       throw const VaultDataException();
@@ -222,6 +273,8 @@ final class LocalVault {
       } on VaultCryptoException {
         rethrow;
       } on VaultChangedException {
+        rethrow;
+      } on VaultSyncException {
         rethrow;
       } catch (_) {
         throw const VaultStorageException();

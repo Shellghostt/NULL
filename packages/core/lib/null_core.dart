@@ -7,3 +7,6 @@ export 'src/local_vault.dart';
 export 'src/vault_tools.dart';
 export 'src/vault_backup.dart';
 export 'src/vault_import.dart';
+export 'src/sync_transport.dart';
+export 'src/sync_engine.dart';
+export 'src/sync_connection.dart';

@@ -8,6 +8,8 @@ import 'package:null_core/null_core.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
+part 'vault_sync_controller.dart';
+
 enum VaultStage {
   loading,
   setup,
@@ -51,6 +53,17 @@ class VaultController extends ChangeNotifier {
   VaultStage _stage = VaultStage.loading;
   String? _error;
   bool? _platformLockAvailable;
+  SyncEngine? _syncEngine;
+  SyncClient? _syncClient;
+  StreamSubscription<void>? _syncSubscription;
+  Timer? _syncTimer;
+  bool _syncBusy = false;
+  SyncState? _syncState;
+  int _syncPending = 0;
+  List<SyncConflict> _syncConflicts = [];
+  List<Map<String, dynamic>> _syncDevices = [];
+  String? _syncMessage;
+  bool _credentialPending = false;
 
   VaultStage get stage => _stage;
   String? get error => _error;
@@ -355,6 +368,14 @@ class VaultController extends ChangeNotifier {
   void lock({String? message}) {
     if (_disposed) return;
     _epoch++;
+    _endSync();
+    _syncState = null;
+    _syncPending = 0;
+    _syncConflicts = [];
+    _syncDevices = [];
+    _syncMessage = null;
+    _credentialPending = false;
+    _syncBusy = false;
     _exportItems?.clear();
     _exportItems = null;
     _idle?.cancel();

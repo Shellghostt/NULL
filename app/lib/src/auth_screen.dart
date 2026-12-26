@@ -368,6 +368,15 @@ class _AuthScreenState extends State<AuthScreen> {
                             icon: const Icon(Icons.restore),
                             label: const Text('Restore encrypted backup'),
                           ),
+                          TextButton.icon(
+                            onPressed: controller.busy || controller.syncBusy
+                                ? null
+                                : () => context.push('/join'),
+                            icon: const Icon(Icons.cloud_sync_outlined),
+                            label: const Text(
+                              'Connect an existing cloud vault',
+                            ),
+                          ),
                         ],
                         if (widget.documents.message != null)
                           Padding(

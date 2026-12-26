@@ -24,6 +24,7 @@ Work one milestone at a time:
 - Choose and pin compatible versions during Milestone 0; commit application/server lockfiles and pin CI toolchains and action revisions.
 - Use native integration for Android AutofillService and biometric-protected Keystore operations.
 - Use OS secret stores for device credentials; Linux requires a working Secret Service provider. If unavailable, disable persistent device credentials and explain the requirement. Never silently fall back to plaintext storage.
+- Owner override for Milestone 5: use memory-only sync sessions on every OS. Do not add secret-store packages or native libraries. Sign in again after locking; persistent device credentials remain deferred.
 - Keep business logic independent of Flutter. Crypto may use Dart FFI and native libsodium.
 - Introduce dependencies only when their milestone needs them; record later candidates separately from installed dependencies.
 

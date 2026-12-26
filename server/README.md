@@ -156,3 +156,8 @@ revokes old sessions/receipts to retire the former unbounded response format.
 It retains encrypted records/history, backfills immutable sequence references
 with an index, and requires reauthentication/reconciliation. The next app
 milestone must preserve the local outbox across this transition.
+
+Migration `0004_initial_tombstones.sql` lets full reconciliation seed an absent
+record as a tombstone at base revision zero. Existing deleted identifiers still
+cannot be reused or resurrected. The app client contract is in
+[docs/sync-v1.md](../docs/sync-v1.md).

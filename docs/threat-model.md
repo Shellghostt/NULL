@@ -10,7 +10,7 @@ The device OS, application binary, native dependency distribution, and unlocked 
 
 ## What exists now
 
-- The app has local setup, recovery-key acknowledgement, password unlock, encrypted CRUD, folders/tags/favourites and memory-only search. It also has independently encrypted backups/fresh-vault restoration, local CSV preview/import, password generation and TOTP. The core implements [crypto-v1.md](crypto-v1.md). Application cloud sync, biometric unlock and autofill remain future milestones.
+- The app has local setup, recovery-key acknowledgement, password unlock, encrypted CRUD, folders/tags/favourites and memory-only search. It also has independently encrypted backups/fresh-vault restoration, local CSV preview/import, password generation and TOTP. The core implements [crypto-v1.md](crypto-v1.md). Optional application cloud sync uses memory-only sessions and the durable contract in [sync-v1.md](sync-v1.md). Biometric unlock and autofill remain future milestones.
 - [Local storage](local-vault-v1.md) encrypts titles, fields, folder links, tags and favourites before a SQLite transaction saves the envelope and local outbox together. Opaque IDs, types, ciphertext sizes, revisions and tombstone flags remain visible. Header generations reject stale local writers; this is not authenticated rollback protection.
 - Lock disposes native key handles and drops decrypted caches, search, detail and editor state. Late unlock results cannot republish a session. Immutable Dart strings, IME/OS memory and clipboard history cannot be reliably erased. Android blocks screenshots before credential input. Desktop capture protection is not promised.
 - Explicit copy controls and editor field copy/cut use sensitive Android clipboard metadata and conditional 30-second clearing, also attempted on lock. The OS can deny background clipboard access, and history/managers may retain copies. Master-password copy is disabled; paste is supported.
@@ -23,7 +23,7 @@ The device OS, application binary, native dependency distribution, and unlocked 
 
 ## Required controls before later milestones
 
-Milestone 1 contracts are in crypto-v1.md and [auth-v1.md](auth-v1.md). Server recovery endpoints restore account access separately from local vault-key recovery; connecting them to the app remains Milestone 5 work. Independent review is still required. Callers must clear input/plaintext buffers and dispose unlocked/recovery/authentication handles. KDF runs off the UI isolate with one in-flight request per core isolate, a fixed 64 MiB/3-operation profile, and bounded password length. No complete managed-memory erasure guarantee is made.
+Milestone 1 contracts are in crypto-v1.md and [auth-v1.md](auth-v1.md). Server recovery endpoints restore account access separately from local vault-key recovery; the app recovery flow is described in sync-v1.md. Independent review is still required. Callers must clear input/plaintext buffers and dispose unlocked/recovery/authentication handles. KDF runs off the UI isolate with one in-flight request per core isolate, a fixed 64 MiB/3-operation profile, and bounded password length. No complete managed-memory erasure guarantee is made.
 
 The foundation probe remains a separate synthetic-only test database. Native vault integration tests use newly created temporary synthetic databases, then remove them. SQL statements and exception details are never logged by application code.
 

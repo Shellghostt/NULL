@@ -873,11 +873,15 @@ class VaultScreenState extends State<VaultScreen> {
           ),
         ),
         const Divider(),
-        const ListTile(
+        ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(Icons.cloud_off_outlined),
-          title: Text('Cloud sync is off'),
-          subtitle: Text('Your changes stay on this device.'),
+          title: const Text('Cloud sync and devices'),
+          subtitle: const Text(
+            'Optional sync, conflicts and session management',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/sync'),
         ),
         const Divider(),
         const ListTile(
