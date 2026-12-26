@@ -97,15 +97,17 @@ test('versioned sync/auth contracts, atomicity and lifecycle', {timeout:480000},
     const start=await request(`/v1/changes?generation=${generation}&after=0`,{auth:bearer()});
     const after=start.data.until;
     for(let i=0;i<3;i++){
-      const rid=opaque(), body={...mutation(rid,0),record:record(id,rid,10+i,1048592)};
+      const rid=opaque(), body={...mutation(rid,0),record:record(id,rid,10+i,12288)};
       assert.equal((await request('/v1/mutations',{method:'POST',auth:bearer(),body})).status,200);
     }
     const page=await request(`/v1/changes?generation=${generation}&after=${after}&limit=50`,{auth:bearer()});
-    assert.equal(page.status,200);assert.equal(page.data.changes.length,2);assert.equal(page.data.has_more,true);
-    assert.equal(Buffer.from(page.data.changes[0].record.ciphertext,'base64').length,1048592);
-    assert.ok(Buffer.byteLength(JSON.stringify(page.data))<3145728);
+    assert.equal(page.status,200);assert.equal(page.data.changes.length,1);assert.equal(page.data.has_more,true);
+    assert.equal(Buffer.from(page.data.changes[0].record.ciphertext,'base64').length,12288);
+    assert.ok(Buffer.byteLength(JSON.stringify(page.data))<=32768);
     const next=await request(`/v1/changes?generation=${generation}&after=${page.data.cursor}&until=${page.data.until}`,{auth:bearer()});
-    assert.equal(next.data.changes.length,1);assert.equal(next.data.has_more,false);
+    assert.equal(next.data.changes.length,1);assert.equal(next.data.has_more,true);
+    const last=await request(`/v1/changes?generation=${generation}&after=${next.data.cursor}&until=${page.data.until}`,{auth:bearer()});
+    assert.equal(last.data.changes.length,1);assert.equal(last.data.has_more,false);
     const malformed=await fetch(server.base+'/v1/mutations',{method:'POST',headers:{authorization:bearer(),'content-type':'application/json'},body:'{"version":1,',duplex:'half'});
     assert.equal(malformed.status,400);
     const streamed=await fetch(server.base+'/v1/mutations',{method:'POST',headers:{authorization:bearer(),'content-type':'application/json'},duplex:'half',

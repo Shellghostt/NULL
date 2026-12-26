@@ -35,7 +35,7 @@ export async function prepareMutation(req,max) {
  if(v===null||typeof v!=='object'||Array.isArray(v))throw 400;
  if(v.version!==1)throw 426;
  if(v.record===null||typeof v.record!=='object'||Array.isArray(v.record))throw 400;
- const length=base64Length(v.record.ciphertext);if(length<16||length>1048592)throw 400;
+ const length=base64Length(v.record.ciphertext);if(length<16)throw 400;if(length>12288)throw 413;
  const record=JSON.stringify(canonical(v.record));
  const hash=await digestText(JSON.stringify(canonical(v)));
  // Rust validates every metadata field. Ciphertext bytes are opaque and their
@@ -258,6 +258,10 @@ async fn batch(db: &D1Database, statements: Vec<D1PreparedStatement>) -> ApiResu
             unauth()
         } else if s.contains("operation_reuse") {
             Failure(409, "operation_reuse")
+        } else if s.contains("upload_limit") {
+            Failure(409, "upload_limit")
+        } else if s.contains("upload_incomplete") {
+            Failure(409, "upload_incomplete")
         } else if s.contains("generation") {
             Failure(409, "generation_changed")
         } else if s.contains("storage_full") {
@@ -341,8 +345,9 @@ async fn limit(db: &D1Database, scope: &str, bucket: i64, max: i64) -> ApiResult
     Ok(())
 }
 async fn admit(db: &D1Database, req: &Request) -> ApiResult<()> {
-    limit(db, "global-minute", now() / 60, 120).await?;
+    // Exhausting the daily budget must also stop subsequent counter writes.
     limit(db, "global-day", now() / 86400, 2000).await?;
+    limit(db, "global-minute", now() / 60, 120).await?;
     let ip = req
         .headers()
         .get("CF-Connecting-IP")?
@@ -352,6 +357,15 @@ async fn admit(db: &D1Database, req: &Request) -> ApiResult<()> {
     // counters after two minutes and daily counters after two days.
     stmt(db,"DELETE FROM sync_limits WHERE (scope<>'global-day' AND bucket<?) OR (scope='global-day' AND bucket<?)",vec![num(now()/60-2),num(now()/86400-2)])?.run().await?;
     Ok(())
+}
+fn path_number(s: &str) -> ApiResult<i64> {
+    if s.is_empty() || s.len() > 16 || !s.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(bad());
+    }
+    s.parse::<i64>()
+        .ok()
+        .filter(|n| *n <= 9_007_199_254_740_991)
+        .ok_or_else(bad)
 }
 struct Service {
     db: D1Database,
@@ -492,7 +506,7 @@ impl Service {
         let h = self.session(req).await?;
         json_type(req)?;
         let prepared =
-            prepare_mutation(req.inner(), 1677722)
+            prepare_mutation(req.inner(), 32768)
                 .await
                 .map_err(|e| match e.as_f64() {
                     Some(413.0) => Failure(413, "too_large"),
@@ -565,7 +579,7 @@ impl Service {
         if !(1..=50).contains(&limit) {
             return Err(bad());
         }
-        let r=batch(&self.db,vec![gate(&self.db,"session",&h,self.generation(),"","")?,self.db.prepare("SELECT coalesce(max(sequence),0) AS maximum FROM sync_changes"),stmt(&self.db,"WITH candidates AS (SELECT sequence,size FROM sync_changes WHERE sequence>? AND sequence<=? ORDER BY sequence LIMIT ?), selected AS (SELECT sequence,sum(size) OVER(ORDER BY sequence) AS bytes FROM candidates) SELECT c.sequence,c.id,c.revision,c.deleted,c.record FROM selected s JOIN sync_changes c ON c.sequence=s.sequence WHERE s.bytes<=3145728 ORDER BY c.sequence",vec![num(after),num(until),num(limit)])?]).await?;
+        let r=batch(&self.db,vec![gate(&self.db,"session",&h,self.generation(),"","")?,self.db.prepare("SELECT coalesce(max(sequence),0) AS maximum FROM sync_changes"),stmt(&self.db,"WITH candidates AS (SELECT sequence,size FROM sync_changes WHERE sequence>? AND sequence<=? ORDER BY sequence LIMIT ?), selected AS (SELECT sequence,sum(size) OVER(ORDER BY sequence) AS bytes FROM candidates) SELECT c.sequence,c.id,c.revision,c.deleted,CASE WHEN length(json_extract(c.record,'$.ciphertext'))<=16384 THEN c.record ELSE json_remove(c.record,'$.ciphertext') END AS record,CASE WHEN length(json_extract(c.record,'$.ciphertext'))<=16384 THEN 0 ELSE (length(json_extract(c.record,'$.ciphertext'))+16383)/16384 END AS parts,length(json_extract(c.record,'$.ciphertext')) AS characters FROM selected s JOIN sync_changes c ON c.sequence=s.sequence WHERE s.bytes<=32768 ORDER BY c.sequence",vec![num(after),num(until),num(limit)])?]).await?;
         let max = results(&r[1])?[0]["maximum"]
             .as_i64()
             .ok_or(Failure(503, "unavailable"))?;
@@ -580,6 +594,8 @@ impl Service {
             id: String,
             revision: i64,
             deleted: i64,
+            parts: i64,
+            characters: i64,
             #[serde(with = "worker::d1::serde_wasm_bindgen::preserve")]
             record: JsValue,
         }
@@ -589,7 +605,7 @@ impl Service {
         let mut cursor = after;
         for row in rows {
             cursor = row.sequence;
-            headers.push(&js(&json!({"sequence":cursor,"id":row.id,"revision":row.revision,"deleted":row.deleted==1}).to_string()));
+            headers.push(&js(&json!({"sequence":cursor,"id":row.id,"revision":row.revision,"deleted":row.deleted==1,"ciphertext_parts":row.parts,"ciphertext_chars":row.characters}).to_string()));
             records.push(&row.record);
         }
         // SQL already bounded the page and stored records were strictly
@@ -601,6 +617,136 @@ impl Service {
         Ok((Payload::Native(encoded), 200))
     }
 
+    async fn stage(&self, req: &Request, tail: &str) -> ApiResult<(Payload, u16)> {
+        let h = self.session(req).await?;
+        let parts: Vec<_> = tail.split('/').collect();
+        if parts.len() != 2 || !opaque(parts[0]) {
+            return Err(bad());
+        }
+        let index = path_number(parts[1])?;
+        let v = body(req, 32768).await?;
+        fields(&v, &["version", "generation", "parts", "chunk"])?;
+        if string(&v, "generation")? != self.generation() {
+            return Err(Failure(409, "generation_changed"));
+        }
+        let count = integer(&v, "parts")?;
+        let chunk = string(&v, "chunk")?;
+        if !(1..=86).contains(&count) || index >= count || chunk.len() > 16384 {
+            return Err(bad());
+        }
+        let decoded = base64_length(chunk).map_err(|_| bad())?;
+        if !(1..=12288).contains(&decoded)
+            || (index < count - 1 && (chunk.len() != 16384 || chunk.contains('=')))
+        {
+            return Err(bad());
+        }
+        let hash = text_hash(chunk).await?;
+        batch(&self.db,vec![gate(&self.db,"session",&h,self.generation(),"","")?,stmt(&self.db,
+          "INSERT INTO sync_stage_commands(generation,id,parts,part,hash,chunk,decoded_bytes,now) VALUES(?,?,?,?,?,?,?,?)",
+          vec![js(self.generation()),js(parts[0]),num(count),num(index),js(&hash),js(chunk),num(i64::from(decoded)),num(now())])?]).await?;
+        Ok((
+            json!({"version":1,"status":"staged","operation_id":parts[0],"index":index}).into(),
+            200,
+        ))
+    }
+    async fn discard_upload(&self, req: &Request, operation: &str) -> ApiResult<(Payload, u16)> {
+        let h = self.session(req).await?;
+        if !opaque(operation) {
+            return Err(bad());
+        }
+        batch(
+            &self.db,
+            vec![
+                gate(&self.db, "session", &h, self.generation(), "", "")?,
+                stmt(
+                    &self.db,
+                    "DELETE FROM sync_uploads WHERE generation=? AND id=?",
+                    vec![js(self.generation()), js(operation)],
+                )?,
+            ],
+        )
+        .await?;
+        Ok((
+            json!({"version":1,"status":"discarded","operation_id":operation}).into(),
+            200,
+        ))
+    }
+    async fn commit_upload(&self, req: &Request) -> ApiResult<(Payload, u16)> {
+        let h = self.session(req).await?;
+        let v = body(req, 16384).await?;
+        fields(
+            &v,
+            &[
+                "version",
+                "generation",
+                "operation_id",
+                "base_revision",
+                "deleted",
+                "record",
+                "chunks",
+            ],
+        )?;
+        if string(&v, "generation")? != self.generation() {
+            return Err(Failure(409, "generation_changed"));
+        }
+        let op = id(&v, "operation_id")?;
+        let base = integer(&v, "base_revision")?;
+        let deleted = v["deleted"].as_bool().ok_or_else(bad)?;
+        let record = &v["record"];
+        fields(record, &["version", "vaultId", "recordId", "type", "nonce"])?;
+        let mut complete = record.clone();
+        complete["ciphertext"] = json!("AAAAAAAAAAAAAAAAAAAAAA==");
+        validate_record(&complete, string(self.account()?, "vault_id")?)?;
+        let hashes = v["chunks"].as_array().ok_or_else(bad)?;
+        if hashes.is_empty()
+            || hashes.len() > 86
+            || hashes.iter().any(|h| {
+                h.as_str().is_none_or(|s| {
+                    s.len() != 64
+                        || !s
+                            .bytes()
+                            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                })
+            })
+        {
+            return Err(bad());
+        }
+        let request_hash = text_hash(&format!("chunks:{}", v)).await?;
+        let r=batch(&self.db,vec![gate(&self.db,"session",&h,self.generation(),"","")?,stmt(&self.db,
+         "INSERT INTO sync_commit_commands(generation,operation_id,request_hash,id,type,base_revision,deleted,record,hashes,now) VALUES(?,?,?,?,?,?,?,?,?,?)",
+         vec![js(self.generation()),js(&op),js(&request_hash),js(string(record,"recordId")?),js(string(record,"type")?),num(base),num(i64::from(deleted)),js(&record.to_string()),js(&v["chunks"].to_string()),num(now())])?,stmt(&self.db,"SELECT status,result FROM sync_receipts WHERE generation=? AND operation_id=?",vec![js(self.generation()),js(&op)])?]).await?;
+        receipt(&r[2])
+    }
+    async fn download_chunk(&self, req: &Request, tail: &str) -> ApiResult<(Payload, u16)> {
+        let h = self.session(req).await?;
+        let parts: Vec<_> = tail.split('/').collect();
+        if parts.len() != 3 || parts[1] != "chunks" {
+            return Err(bad());
+        }
+        let sequence = path_number(parts[0])?;
+        let index = path_number(parts[2])?;
+        if sequence == 0 || index >= 86 {
+            return Err(bad());
+        }
+        let url = req.url()?;
+        let query: Vec<_> = url.query_pairs().collect();
+        if query.len() != 1 || query[0].0 != "generation" {
+            return Err(bad());
+        }
+        if query[0].1 != self.generation() {
+            return Err(Failure(409, "generation_changed"));
+        }
+        let r=batch(&self.db,vec![gate(&self.db,"session",&h,self.generation(),"","")?,stmt(&self.db,
+         "SELECT substr(json_extract(record,'$.ciphertext'),?,16384) AS chunk,length(json_extract(record,'$.ciphertext')) AS characters FROM sync_changes WHERE sequence=?",
+         vec![num(index*16384+1),num(sequence)])?]).await?;
+        let rows = results(&r[1])?;
+        let row = rows.first().ok_or(Failure(404, "not_found"))?;
+        let count = (integer(row, "characters")? + 16383) / 16384;
+        if index >= count {
+            return Err(bad());
+        }
+        Ok((json!({"version":1,"generation":self.generation(),"sequence":sequence,"index":index,"parts":count,"chunk":row["chunk"]}).into(),200))
+    }
     async fn credentials(&self, req: &Request, kind: &str) -> ApiResult<(Payload, u16)> {
         let v = body(req, 16384).await?;
         fields(
@@ -718,14 +864,21 @@ async fn dispatch(req: &Request, env: &Env) -> ApiResult<(Payload, u16)> {
     }
     let db = env.d1("NULL_DB")?;
     admit(&db, req).await?;
-    let state = first(
+    // Read configuration together to reduce per-request binding overhead and
+    // avoid mixing generations if an administrator restores the database.
+    let snapshot = batch(
         &db,
-        "SELECT generation,setup_hash,setup_expires FROM sync_state WHERE id=1",
-        vec![],
+        vec![
+            db.prepare("SELECT generation,setup_hash,setup_expires FROM sync_state WHERE id=1"),
+            db.prepare("SELECT * FROM sync_accounts WHERE id=1"),
+        ],
     )
-    .await?
-    .ok_or(Failure(503, "unavailable"))?;
-    let account = first(&db, "SELECT * FROM sync_accounts WHERE id=1", vec![]).await?;
+    .await?;
+    let state = results(&snapshot[0])?
+        .into_iter()
+        .next()
+        .ok_or(Failure(503, "unavailable"))?;
+    let account = results(&snapshot[1])?.into_iter().next();
     let service = Service { db, state, account };
     let path = req.path();
     let method = req.method();
@@ -737,6 +890,14 @@ async fn dispatch(req: &Request, env: &Env) -> ApiResult<(Payload, u16)> {
             service.devices(req, Some(&p[12..])).await
         }
         (Method::Post, "/v1/mutations") => service.mutate(req).await,
+        (Method::Post, "/v1/mutations/commit") => service.commit_upload(req).await,
+        (Method::Delete, p) if p.starts_with("/v1/uploads/") => {
+            service.discard_upload(req, &p[12..]).await
+        }
+        (Method::Put, p) if p.starts_with("/v1/uploads/") => service.stage(req, &p[12..]).await,
+        (Method::Get, p) if p.starts_with("/v1/changes/") => {
+            service.download_chunk(req, &p[12..]).await
+        }
         (Method::Get, "/v1/changes") => service.changes(req).await,
         (Method::Post, "/v1/credentials/password") => service.credentials(req, "password").await,
         (Method::Post, "/v1/credentials/recovery") => service.credentials(req, "recovery").await,
@@ -749,7 +910,7 @@ async fn dispatch(req: &Request, env: &Env) -> ApiResult<(Payload, u16)> {
                 return Err(unauth());
             }
             Ok((
-                json!({"version":1,"generation":service.generation(),"credential_generation":a["credential_generation"],"header_revision":a["header_revision"],"header":serde_json::from_str::<Value>(string(a,"header")?).map_err(|_|Failure(503,"unavailable"))?}).into(),
+                json!({"version":1,"generation":service.generation(),"credential_generation":a["credential_generation"],"header_revision":a["header_revision"],"transport":{"mode":"free-chunks-v1","direct_ciphertext_bytes":12288,"chunk_characters":16384,"maximum_ciphertext_bytes":1048592,"page_bytes":32768},"header":serde_json::from_str::<Value>(string(a,"header")?).map_err(|_|Failure(503,"unavailable"))?}).into(),
                 200,
             ))
         }
@@ -759,6 +920,7 @@ async fn dispatch(req: &Request, env: &Env) -> ApiResult<(Payload, u16)> {
                 "/v1/sessions",
                 "/v1/devices",
                 "/v1/mutations",
+                "/v1/mutations/commit",
                 "/v1/changes",
                 "/v1/credentials/password",
                 "/v1/credentials/recovery",

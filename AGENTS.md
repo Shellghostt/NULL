@@ -8,6 +8,11 @@ Latest validation preference: use the user's authorized phone for Android runtim
 
 If only the GitHub Android emulator check is still running, stop the local shell watcher without cancelling the remote job; the owner will report its result. Release planning includes the owner's request to register on PyPI after the project is finished. Determine a legitimate Python distribution/companion and name then; do not publish or reserve a placeholder package now.
 
+The owner requires free tier only for NULL. Use Cloudflare Workers Free/D1 Free;
+never upgrade a subscription, enable paid features, or raise CPU allowances as
+a fallback. Keep requests, pages, uploads and rate-limit writes bounded, measure
+actual deployed resource usage, and preserve encrypted pending edits on quotas.
+
 ## Layout and commands
 
 - app/: Flutter shell and Android/Windows/Linux runners.

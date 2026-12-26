@@ -28,6 +28,9 @@ test('unmigrated storage returns a generic failure', {timeout:120000},async()=>{
 });
 test('public health cannot bypass the daily D1 admission budget',async()=>{
  await server.sql(`INSERT INTO sync_limits(scope,bucket,used) VALUES('global-day',${Math.floor(Date.now()/86400000)},2000) ON CONFLICT(scope,bucket) DO UPDATE SET used=2000`);
+ const before=await server.sql("SELECT coalesce(sum(used),0) AS n FROM sync_limits WHERE scope='global-minute'");
  const r=await fetch(server.base+'/health');assert.equal(r.status,429);
  assert.deepEqual(await r.json(),{error:'rate_limited'});
+ const after=await server.sql("SELECT coalesce(sum(used),0) AS n FROM sync_limits WHERE scope='global-minute'");
+ assert.equal(after[0].results[0].n,before[0].results[0].n,'exhausted daily budget must not write minute counters');
 });

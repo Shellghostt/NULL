@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, readFile, mkdir, readdir } from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import net from 'node:net';
 import os from 'node:os';
@@ -30,19 +30,26 @@ export async function remoteServer() {
   const name=new URL(base).hostname.split('.')[0];
   if(parsed.name!==name||parsed.d1_databases?.[0]?.database_name!==name||parsed.vars?.PUBLIC_ORIGIN!==base)throw new Error('Remote fixture configuration mismatch.');
   const state=await mkdtemp(path.join(os.tmpdir(),'null-m4-remote-'));
-  return {base,async sql(statement){
+  const server={base,async sql(statement){
     const file=path.join(state,'fixture.sql');await writeFile(file,statement);
+    // Remote --file is a bulk-import API and returns import metadata, not SELECT
+    // rows. Keep fixture writes in files; use the query API for read-only checks.
+    const input=/^\s*SELECT\b/i.test(statement)?['--command',statement]:['--file',file];
     const output=await new Promise((resolve,reject)=>{
-      const child=spawn(process.execPath,[cli,'--config',config,'d1','execute','NULL_DB','--remote','--file',file,'--yes','--json'],{cwd:root,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},windowsHide:true,stdio:['ignore','pipe','pipe']});
+      const child=spawn(process.execPath,[cli,'--config',config,'d1','execute','NULL_DB','--remote',...input,'--yes','--json'],{cwd:root,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},windowsHide:true,stdio:['ignore','pipe','pipe']});
       let out='';child.stdout.on('data',c=>{out+=c});child.stderr.resume();child.on('error',()=>reject(new Error('Remote fixture unavailable.')));child.on('exit',code=>code===0?resolve(out):reject(new Error('Remote fixture failed.')));
     });return JSON.parse(output.slice(output.indexOf('[')));
   },async close(){
     if(path.dirname(path.resolve(state))!==path.resolve(os.tmpdir())||!path.basename(state).startsWith('null-m4-remote-'))throw new Error('Unexpected remote fixture directory.');
     await rm(state,{recursive:true,force:true,maxRetries:10,retryDelay:100});
   }};
+  // This opt-in helper owns only the disposable prefix-checked fixture above.
+  // Each serial test file starts with an empty synthetic account.
+  await server.sql("DELETE FROM sync_uploads;DELETE FROM sync_accounts;DELETE FROM sync_sessions;DELETE FROM sync_receipts;DELETE FROM sync_changes;DELETE FROM sync_records;DELETE FROM sync_limits;UPDATE sync_state SET setup_hash=NULL,setup_expires=0,payload_bytes=0,record_count=0,change_count=0,receipt_count=0");
+  return server;
 }
 
-export async function localServer({migrate = true} = {}) {
+export async function localServer({migrate = true, migrationLimit = null} = {}) {
   const state = await mkdtemp(path.join(os.tmpdir(), 'null-m4-'));
   const children = new Set();
   const socket = net.createServer();
@@ -51,10 +58,18 @@ export async function localServer({migrate = true} = {}) {
   await new Promise(resolve => socket.close(resolve));
   const base = `http://127.0.0.1:${port}`;
   const config = path.join(state,'wrangler.json');
+  let migrations=path.join(root,'migrations');
+  if(migrationLimit!==null){
+    migrations=path.join(state,'migration-fixture');await mkdir(migrations);
+    for(const name of await readdir(path.join(root,'migrations'))){
+      if(/^\d{4}_.*\.sql$/.test(name)&&Number(name.slice(0,4))<=migrationLimit)
+        await writeFile(path.join(migrations,name),await readFile(path.join(root,'migrations',name)));
+    }
+  }
   await writeFile(config,JSON.stringify({name:'null-m4-local-test',main:path.join(root,'build/worker/shim.mjs'),
     compatibility_date:'2026-12-22',workers_dev:false,preview_urls:false,observability:{enabled:false},
     vars:{PUBLIC_ORIGIN:base,ALLOW_LOOPBACK:'true'},
-    d1_databases:[{binding:'NULL_DB',database_name:'null-m4-local-test',database_id:'00000000-0000-0000-0000-000000000000',migrations_dir:path.join(root,'migrations')}]}));
+    d1_databases:[{binding:'NULL_DB',database_name:'null-m4-local-test',database_id:'00000000-0000-0000-0000-000000000000',migrations_dir:migrations}]}));
   function launch(args) {
     const child = spawn(process.execPath,[cli,'--config',config,...args],{cwd:root,
       env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},windowsHide:true,stdio:['ignore','pipe','pipe']});
