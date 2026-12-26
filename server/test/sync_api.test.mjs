@@ -147,7 +147,8 @@ test('versioned sync/auth contracts, atomicity and lifecycle', {timeout:480000},
     assert.equal((await request(`/v1/changes?generation=${old}&after=0`,{auth:bearer()})).status,409);
   });
   await t.test('admission budgets reject further work without leaking stored values',async()=>{
-    await server.sql(`INSERT INTO sync_limits(scope,bucket,used) VALUES('global-minute',${Math.floor(Date.now()/60000)},120) ON CONFLICT(scope,bucket) DO UPDATE SET used=120`);
+    const minute=Math.floor(Date.now()/60000);
+    await server.sql(`INSERT INTO sync_limits(scope,bucket,used) VALUES ${[-1,0,1].map(offset=>`('global-minute',${minute+offset},120)`).join(',')} ON CONFLICT(scope,bucket) DO UPDATE SET used=120`);
     const response=await request('/v1/devices',{auth:bearer()});assert.equal(response.status,429);assert.deepEqual(response.data,{error:'rate_limited'});assert.ok(response.headers.get('retry-after'));
   });
   await t.test('live-device cap permits replacement and invalidates the previous token',async()=>{

@@ -43,6 +43,11 @@ export async function prepareMutation(req,max) {
  v.record.ciphertext='AAAAAAAAAAAAAAAAAAAAAA==';
  return [JSON.stringify(v),record,hash];
 }
+export function encodeChanges(metadata,headers,records) {
+ const rows=Array.from(headers,(header,i)=>header.slice(0,-1)+',"record":'+records[i]+'}');
+ return metadata.slice(0,-1)+',"changes":['+rows.join(',')+']}';
+}
+export function nativeResponse(body,status) {return new Response(body,{status});}
 "#)]
 extern "C" {
     #[wasm_bindgen(catch, js_name=digestText)]
@@ -67,13 +72,24 @@ extern "C" {
         req: &web_sys::Request,
         max: u32,
     ) -> std::result::Result<js_sys::Array, JsValue>;
+    #[wasm_bindgen(catch, js_name=encodeChanges)]
+    fn encode_changes(
+        metadata: &str,
+        headers: &js_sys::Array,
+        records: &js_sys::Array,
+    ) -> std::result::Result<JsValue, JsValue>;
+    #[wasm_bindgen(catch, js_name=nativeResponse)]
+    fn native_response(
+        body: &JsValue,
+        status: u16,
+    ) -> std::result::Result<web_sys::Response, JsValue>;
 }
 
 const DUMMY: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 type ApiResult<T> = std::result::Result<T, Failure>;
 enum Payload {
     Json(Value),
-    Encoded(String),
+    Native(JsValue),
 }
 impl From<Value> for Payload {
     fn from(value: Value) -> Self {
@@ -263,12 +279,14 @@ fn response(value: Payload, status: u16) -> Result<Response> {
     if status == 429 {
         h.set("Retry-After", "60")?
     }
-    Ok(Response::ok(match value {
-        Payload::Json(v) => v.to_string(),
-        Payload::Encoded(s) => s,
-    })?
-    .with_status(status)
-    .with_headers(h))
+    let result = match value {
+        Payload::Json(v) => Response::ok(v.to_string())?,
+        Payload::Native(v) => Response::from(
+            native_response(&v, status)
+                .map_err(|_| worker::Error::RustError("Response unavailable".into()))?,
+        ),
+    };
+    Ok(result.with_status(status).with_headers(h))
 }
 async fn body(req: &Request, max: u32) -> ApiResult<Value> {
     json_type(req)?;
@@ -483,7 +501,7 @@ impl Service {
                 })?;
         let v: Value = serde_json::from_str(&prepared.get(0).as_string().ok_or_else(bad)?)
             .map_err(|_| bad())?;
-        let encoded_record = prepared.get(1).as_string().ok_or_else(bad)?;
+        let encoded_record = prepared.get(1);
         let request_hash = prepared.get(2).as_string().ok_or_else(bad)?;
         fields(
             &v,
@@ -505,7 +523,7 @@ impl Service {
         let vault = string(self.account()?, "vault_id")?;
         let record = &v["record"];
         validate_record(record, vault)?;
-        let r=batch(&self.db,vec![gate(&self.db,"session",&h,self.generation(),"","")?,stmt(&self.db,"INSERT INTO sync_commands(generation,operation_id,request_hash,id,type,base_revision,deleted,record) VALUES(?,?,?,?,?,?,?,?)",vec![js(self.generation()),js(&op),js(&request_hash),js(string(record,"recordId")?),js(string(record,"type")?),num(base),num(i64::from(deleted)),js(&encoded_record)])?,stmt(&self.db,"SELECT status,result FROM sync_receipts WHERE generation=? AND operation_id=?",vec![js(self.generation()),js(&op)])?]).await?;
+        let r=batch(&self.db,vec![gate(&self.db,"session",&h,self.generation(),"","")?,stmt(&self.db,"INSERT INTO sync_commands(generation,operation_id,request_hash,id,type,base_revision,deleted,record) VALUES(?,?,?,?,?,?,?,?)",vec![js(self.generation()),js(&op),js(&request_hash),js(string(record,"recordId")?),js(string(record,"type")?),num(base),num(i64::from(deleted)),encoded_record])?,stmt(&self.db,"SELECT status,result FROM sync_receipts WHERE generation=? AND operation_id=?",vec![js(self.generation()),js(&op)])?]).await?;
         receipt(&r[2])
     }
     async fn changes(&self, req: &Request) -> ApiResult<(Payload, u16)> {
@@ -555,31 +573,32 @@ impl Service {
             return Err(Failure(409, "cursor_regression"));
         }
         let upper = until.min(max);
-        let rows = results(&r[2])?;
-        let mut changes = Vec::new();
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct StoredChange {
+            sequence: i64,
+            id: String,
+            revision: i64,
+            deleted: i64,
+            #[serde(with = "worker::d1::serde_wasm_bindgen::preserve")]
+            record: JsValue,
+        }
+        let rows = r[2].results::<StoredChange>()?;
+        let headers = js_sys::Array::new();
+        let records = js_sys::Array::new();
         let mut cursor = after;
         for row in rows {
-            cursor = integer(&row, "sequence")?;
-            // Stored envelopes were strictly validated at admission. Keep their
-            // JSON intact instead of repeatedly parsing/copying MiB ciphertext.
-            changes.push(format!(
-                "{{\"sequence\":{},\"id\":{},\"revision\":{},\"deleted\":{},\"record\":{}}}",
-                cursor,
-                row["id"],
-                integer(&row, "revision")?,
-                row["deleted"] == 1,
-                string(&row, "record")?
-            ));
+            cursor = row.sequence;
+            headers.push(&js(&json!({"sequence":cursor,"id":row.id,"revision":row.revision,"deleted":row.deleted==1}).to_string()));
+            records.push(&row.record);
         }
-        let encoded = format!(
-            "{{\"version\":1,\"generation\":{},\"until\":{},\"cursor\":{},\"has_more\":{},\"changes\":[{}]}}",
-            json!(self.generation()),
-            upper,
-            cursor,
-            cursor < upper,
-            changes.join(",")
-        );
-        Ok((Payload::Encoded(encoded), 200))
+        // SQL already bounded the page and stored records were strictly
+        // validated at admission. Keep ciphertext in native JS strings instead
+        // of copying MiB payloads across the Wasm boundary in both directions.
+        let metadata = json!({"version":1,"generation":self.generation(),"until":upper,"cursor":cursor,"has_more":cursor<upper});
+        let encoded = encode_changes(&metadata.to_string(), &headers, &records)
+            .map_err(|_| Failure(503, "unavailable"))?;
+        Ok((Payload::Native(encoded), 200))
     }
 
     async fn credentials(&self, req: &Request, kind: &str) -> ApiResult<(Payload, u16)> {
@@ -646,7 +665,8 @@ fn receipt(r: &D1Result) -> ApiResult<(Payload, u16)> {
     #[serde(deny_unknown_fields)]
     struct StoredReceipt {
         status: u16,
-        result: String,
+        #[serde(with = "worker::d1::serde_wasm_bindgen::preserve")]
+        result: JsValue,
     }
     let row = r
         .results::<StoredReceipt>()?
@@ -654,7 +674,7 @@ fn receipt(r: &D1Result) -> ApiResult<(Payload, u16)> {
         .next()
         .ok_or(Failure(503, "unavailable"))?;
     // Results are JSON generated by our SQL triggers, not caller-provided text.
-    Ok((Payload::Encoded(row.result), row.status))
+    Ok((Payload::Native(row.result), row.status))
 }
 async fn dispatch(req: &Request, env: &Env) -> ApiResult<(Payload, u16)> {
     if req.path() == "/health" {

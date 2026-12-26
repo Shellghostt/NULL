@@ -90,6 +90,11 @@ Storage conservatively stops at a 64 MiB payload budget, 10,000 record IDs,
 existing receipts remain retryable and reads/revocation remain available.
 Monitor D1's actual physical storage and account-wide quotas separately.
 
+Large-envelope transfers still need CPU headroom work before production
+acceptance on Workers Free. Successful requests alone do not prove capacity:
+the runtime can temporarily allow CPU bursts. Keep that gate open until a
+bounded transfer strategy or measured headroom satisfies the selected plan.
+
 Generic error JSON uses `error`: 400 `invalid_request`, 401 `unauthorized`,
 403 `untrusted_origin`, 409 `generation_changed`, `cursor_regression`,
 `operation_reuse` or `device_limit`, 413 `too_large`, 426 `unsupported_version`,
