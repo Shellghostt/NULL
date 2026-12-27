@@ -40,8 +40,9 @@ Uri validateSyncOrigin(Uri origin) {
       origin.userInfo.isNotEmpty ||
       origin.hasQuery ||
       origin.hasFragment ||
-      (origin.path.isNotEmpty && origin.path != '/'))
+      (origin.path.isNotEmpty && origin.path != '/')) {
     throw const VaultSyncException(SyncIssue.protocol);
+  }
   return Uri(
     scheme: 'https',
     host: origin.host,
@@ -102,8 +103,9 @@ final class SyncRecord {
     required this.sequence,
     required this.deleted,
   }) {
-    if (revision < 1 || sequence < 1)
+    if (revision < 1 || sequence < 1) {
       throw const VaultSyncException(SyncIssue.protocol);
+    }
   }
   final EncryptedRecord record;
   final int revision, sequence;
@@ -270,12 +272,13 @@ extension LocalVaultSessionSync on LocalVaultSession {
         _owner.lock();
         throw const VaultChangedException();
       }
-      if (records)
+      if (records) {
         await (db.update(db.localVaultHeaders)
               ..where((r) => r.id.equals(1) & r.generation.equals(_generation)))
             .write(
               LocalVaultHeadersCompanion(generation: Value(_generation + 1)),
             );
+      }
       return action();
     });
     if (records) _generation++;
@@ -293,8 +296,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
 
   Future<SyncState> _bound([int? binding]) async {
     final state = await _state();
-    if (state == null || (binding != null && state.binding != binding))
+    if (state == null || (binding != null && state.binding != binding)) {
       throw const VaultSyncException(SyncIssue.changed);
+    }
     return state;
   }
 
@@ -326,8 +330,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
     int revision,
   ) => _syncTx(() async {
     _identifier(generation);
-    if (credentials < 1 || revision < 1)
+    if (credentials < 1 || revision < 1) {
       throw const VaultSyncException(SyncIssue.protocol);
+    }
     final current = await _bound(), db = _owner._database;
     if (current.generation != generation) {
       await db.customStatement(
@@ -353,8 +358,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
       'SELECT * FROM local_sync_flight WHERE id=1',
     );
     if (flight != null) return SyncFlight._(flight);
-    if (state.fullReconcile || state.generation.isEmpty)
+    if (state.fullReconcile || state.generation.isEmpty) {
       throw const VaultSyncException(SyncIssue.changed);
+    }
     final row = await _syncOne(
       db,
       'SELECT * FROM local_vault_outbox ORDER BY rowid LIMIT 1',
@@ -390,8 +396,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
     return row == null ? null : SyncFlight._(row);
   });
   Future<void> checkpointSyncFlight(String op, int next) => _syncTx(() async {
-    if (next < 0 || next > 86)
+    if (next < 0 || next > 86) {
       throw const VaultSyncException(SyncIssue.protocol);
+    }
     await _owner._database.customStatement(
       'UPDATE local_sync_flight SET next_chunk=? WHERE operation_id=? AND next_chunk<=?',
       [next, op, next],
@@ -430,8 +437,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
     final flight = SyncFlight._(row), state = await _bound(flight.binding);
     if (revision != flight.baseRevision + 1 ||
         sequence < 1 ||
-        flight.generation != state.generation)
+        flight.generation != state.generation) {
       throw const VaultSyncException(SyncIssue.protocol);
+    }
     await _shadow(
       SyncRecord(
         record: EncryptedRecord.decode(flight.envelope),
@@ -471,19 +479,22 @@ extension LocalVaultSessionSync on LocalVaultSession {
         cursor < state.pullCursor ||
         cursor > until ||
         (state.pullUntil != null && state.pullUntil != until) ||
-        records.length > 50)
+        records.length > 50) {
       throw const VaultSyncException(SyncIssue.protocol);
+    }
     var last = state.pullCursor;
     for (final record in records) {
-      if (record.sequence <= last || record.sequence > until)
+      if (record.sequence <= last || record.sequence > until) {
         throw const VaultSyncException(SyncIssue.protocol);
+      }
       _decodeSync(record);
       last = record.sequence;
     }
     if (cursor != last ||
         hasMore != (cursor < until) ||
-        (hasMore && records.isEmpty))
+        (hasMore && records.isEmpty)) {
       throw const VaultSyncException(SyncIssue.protocol);
+    }
     for (final record in records) {
       await _owner._database.customStatement(
         'INSERT INTO local_sync_inbox(sequence,id,revision,envelope,deleted) VALUES(?,?,?,?,?)',
@@ -562,6 +573,7 @@ extension LocalVaultSessionSync on LocalVaultSession {
         (i) => a.tags[i] == b.tags[i],
       ).every((v) => v) &&
       jsonEncode(a.review?.toJson()) == jsonEncode(b.review?.toJson()) &&
+      jsonEncode(a.autofill?.toJson()) == jsonEncode(b.autofill?.toJson()) &&
       a.fields.length == b.fields.length &&
       a.fields.entries.every((e) => b.fields[e.key] == e.value);
   Future<void> _preserveConflict(
@@ -580,6 +592,7 @@ extension LocalVaultSessionSync on LocalVaultSession {
       type: old.type,
       title: old.title,
       review: VaultReview(originalId: original, localDeleted: deleted),
+      autofill: old.autofill,
       fields: old.fields,
       folderId: old.folderId,
       tags: old.tags,
@@ -607,8 +620,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
         (shadow['revision'] as int) >= incoming.revision) {
       if (shadow['revision'] == incoming.revision &&
           (shadow['envelope'] != incoming.record.encode() ||
-              shadow['deleted'] != (incoming.deleted ? 1 : 0)))
+              shadow['deleted'] != (incoming.deleted ? 1 : 0))) {
         throw const VaultSyncException(SyncIssue.protocol);
+      }
       return;
     }
     final remote = _decodeSync(incoming);
@@ -616,8 +630,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
       db.localVaultRecords,
     )..where((r) => r.id.equals(incoming.id))).getSingleOrNull();
     if (local != null &&
-        EncryptedRecord.decode(local.envelope).type != incoming.record.type)
+        EncryptedRecord.decode(local.envelope).type != incoming.record.type) {
       throw const VaultSyncException(SyncIssue.protocol);
+    }
     final pending = await _syncOne(
       db,
       'SELECT operation_id FROM local_vault_outbox WHERE record_id=? LIMIT 1',
@@ -632,13 +647,14 @@ extension LocalVaultSessionSync on LocalVaultSession {
           deleted: local.deleted,
         ),
       );
-      if (local.deleted != incoming.deleted || !_sameItem(wanted, remote))
+      if (local.deleted != incoming.deleted || !_sameItem(wanted, remote)) {
         await _preserveConflict(
           incoming.id,
           local.envelope,
           local.deleted,
           cache,
         );
+      }
       await db.customStatement(
         'DELETE FROM local_vault_outbox WHERE record_id=?',
         [incoming.id],
@@ -702,11 +718,13 @@ extension LocalVaultSessionSync on LocalVaultSession {
       () async {
         next.addAll(_cache);
         final state = await _bound(binding), db = _owner._database;
-        if (state.pullUntil == null || state.pullCursor != state.pullUntil)
+        if (state.pullUntil == null || state.pullCursor != state.pullUntil) {
           throw const VaultSyncException(SyncIssue.protocol);
+        }
         if (await _syncOne(db, 'SELECT id FROM local_sync_flight LIMIT 1') !=
-            null)
+            null) {
           throw const VaultSyncException(SyncIssue.paused);
+        }
         final rows = await _syncRows(
           db,
           'SELECT * FROM local_sync_inbox ORDER BY sequence',
@@ -779,8 +797,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
             );
         if (row == null) return;
         final flight = SyncFlight._(row), state = await _bound(flight.binding);
-        if (remote != null && remote.id != flight.recordId)
+        if (remote != null && remote.id != flight.recordId) {
           throw const VaultSyncException(SyncIssue.protocol);
+        }
         if (remote != null) _decodeSync(remote);
         await db.customStatement(
           'DELETE FROM local_sync_flight WHERE operation_id=?',
@@ -829,8 +848,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
       _syncTx(() async {
         final state = await _bound(binding);
         if (until < state.pullCursor ||
-            (state.pullUntil != null && state.pullUntil != until))
+            (state.pullUntil != null && state.pullUntil != until)) {
           throw const VaultSyncException(SyncIssue.protocol);
+        }
         await _owner._database.customStatement(
           'UPDATE local_sync_state SET pull_until=? WHERE id=1',
           [until],
@@ -863,12 +883,14 @@ extension LocalVaultSessionSync on LocalVaultSession {
         part >= 86 ||
         reference.length > 2048 ||
         chunk.isEmpty ||
-        chunk.length > 16384)
+        chunk.length > 16384) {
       throw const VaultSyncException(SyncIssue.protocol);
+    }
     final decoded = base64Decode(chunk);
     try {
-      if (base64Encode(decoded) != chunk)
+      if (base64Encode(decoded) != chunk) {
         throw const VaultSyncException(SyncIssue.protocol);
+      }
     } finally {
       decoded.fillRange(0, decoded.length, 0);
     }
@@ -960,8 +982,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
               _owner._database,
               'SELECT id FROM local_sync_flight LIMIT 1',
             ) !=
-            null)
+            null) {
           throw const VaultSyncException(SyncIssue.paused);
+        }
         final review = copy!.review!;
         Future<void> remove(String target) async {
           final old = next[target];
@@ -1042,8 +1065,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
           _owner._database,
           'SELECT id FROM local_sync_intent WHERE id=1',
         ) !=
-        null)
+        null) {
       throw const VaultSyncException(SyncIssue.paused);
+    }
     final item = VaultItem(
       id: operationId,
       type: 'apiKey',
@@ -1087,8 +1111,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
     try {
       await _syncTx(
         () async {
-          if (!_key!.hasSameVaultKey(candidate))
+          if (!_key!.hasSameVaultKey(candidate)) {
             throw const VaultCryptoException();
+          }
           if (operationId != null) {
             final intent = await _syncOne(
               _owner._database,
@@ -1096,8 +1121,9 @@ extension LocalVaultSessionSync on LocalVaultSession {
             );
             if (intent?['operation_id'] != operationId ||
                 credentials == null ||
-                revision == null)
+                revision == null) {
               throw const VaultSyncException(SyncIssue.changed);
+            }
             await _owner._database.customStatement(
               'UPDATE local_sync_state SET credential_generation=?,header_revision=? WHERE id=1',
               [credentials, revision],

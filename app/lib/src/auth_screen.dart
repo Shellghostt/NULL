@@ -358,6 +358,18 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                           ),
                         ],
+                        if (!setup &&
+                            !recovery &&
+                            controller.biometricEnrolled) ...[
+                          const SizedBox(height: 16),
+                          OutlinedButton.icon(
+                            onPressed: controller.busy
+                                ? null
+                                : controller.unlockBiometrics,
+                            icon: const Icon(Icons.fingerprint),
+                            label: const Text('Unlock with biometrics'),
+                          ),
+                        ],
                         if (setup) ...[
                           const SizedBox(height: 16),
                           TextButton.icon(

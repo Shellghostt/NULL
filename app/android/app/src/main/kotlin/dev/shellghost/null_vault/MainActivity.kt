@@ -19,8 +19,11 @@ private class WipingDocumentBuffer : ByteArrayOutputStream() {
     fun wipe() { buf.fill(0); reset() }
 }
 
-class MainActivity : FlutterActivity() {
+open class MainActivity : FlutterActivity() {
     private var securityChannel: MethodChannel? = null
+    private var deviceUnlock: DeviceUnlock? = null
+    private var deviceChannel: MethodChannel? = null
+    private var autofillSettingsChannel: MethodChannel? = null
     private var documentChannel: MethodChannel? = null
     private var documentResult: MethodChannel.Result? = null
     private var exportBytes: ByteArray? = null
@@ -34,6 +37,26 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        deviceUnlock = DeviceUnlock(this)
+        deviceChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger,"null/device_unlock")
+        deviceChannel?.setMethodCallHandler { call,result -> deviceUnlock!!.handle(call,result) }
+        autofillSettingsChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger,"null/autofill_settings")
+        autofillSettingsChannel?.setMethodCallHandler { call,result ->
+            val manager = getSystemService(android.view.autofill.AutofillManager::class.java)
+            when (call.method) {
+                "status" -> result.success(manager?.hasEnabledAutofillServices() == true)
+                "chromeSettings" -> {
+                    try {
+                        startActivity(Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+                            .addCategory(Intent.CATEGORY_DEFAULT).addCategory(Intent.CATEGORY_APP_BROWSER)
+                            .addCategory(Intent.CATEGORY_PREFERENCE).setPackage("com.android.chrome"))
+                        result.success(null)
+                    } catch (_: Exception) { result.error("fill_unavailable","Open Chrome settings and choose Autofill using another service.",null) }
+                }
+                "enable" -> { try { startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,Uri.parse("package:$packageName"))); result.success(null) } catch (_: Exception) { result.error("fill_unavailable","Open Android settings to choose NULL as your autofill service.",null) } }
+                else -> result.notImplemented()
+            }
+        }
         documentChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "null/vault_documents")
         documentChannel?.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -132,6 +155,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onStop() {
+        deviceUnlock?.cancel()
         securityChannel?.invokeMethod("lock", null)
         super.onStop()
     }
@@ -170,6 +194,9 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        deviceUnlock?.cancel(); deviceUnlock = null
+        deviceChannel?.setMethodCallHandler(null); deviceChannel = null
+        autofillSettingsChannel?.setMethodCallHandler(null); autofillSettingsChannel = null
         documentResult?.error("document_cancelled", "Select a document again.", null)
         documentResult = null
         exportBytes?.fill(0); exportBytes = null

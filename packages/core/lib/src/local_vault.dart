@@ -9,6 +9,7 @@ import 'vault_crypto.dart';
 import 'vault_tools.dart';
 
 part 'vault_sync_storage.dart';
+part 'autofill_policy.dart';
 
 final class VaultStorageException implements Exception {
   const VaultStorageException();
@@ -64,8 +65,9 @@ final class VaultReview {
     this.kind = 'versions',
   }) {
     _identifier(originalId);
-    if (!{'versions', 'folderRepair'}.contains(kind))
+    if (!{'versions', 'folderRepair'}.contains(kind)) {
       throw const VaultDataException();
+    }
   }
   final String originalId, kind;
   final bool localDeleted;
@@ -79,8 +81,9 @@ final class VaultReview {
         value.length != 3 ||
         value['originalId'] is! String ||
         value['localDeleted'] is! bool ||
-        value['kind'] is! String)
+        value['kind'] is! String) {
       throw const VaultDataException();
+    }
     return VaultReview(
       originalId: value['originalId'] as String,
       localDeleted: value['localDeleted'] as bool,
@@ -100,6 +103,7 @@ final class VaultItem {
     List<String> tags = const [],
     this.favourite = false,
     this.review,
+    this.autofill,
   }) : fields = Map.unmodifiable(fields),
        tags = List.unmodifiable(tags) {
     _identifier(id);
@@ -110,8 +114,9 @@ final class VaultItem {
         fields.values.any((value) => value.length > 262144) ||
         tags.length > 32 ||
         tags.any((tag) => tag.isEmpty || tag.length > 64) ||
-        (type == 'folder' && fields.isNotEmpty))
+        (type == 'folder' && fields.isNotEmpty)) {
       throw const VaultDataException();
+    }
     if (folderId != null) _identifier(folderId!);
     if ((fields['totp'] ?? '').isNotEmpty) {
       try {
@@ -130,6 +135,7 @@ final class VaultItem {
   final List<String> tags;
   final bool favourite;
   final VaultReview? review;
+  final AutofillPolicy? autofill;
 
   VaultItem copyWith({
     String? title,
@@ -138,6 +144,7 @@ final class VaultItem {
     List<String>? tags,
     bool? favourite,
     Object? review = _unchanged,
+    Object? autofill = _unchanged,
   }) => VaultItem(
     id: id,
     type: type,
@@ -151,13 +158,21 @@ final class VaultItem {
     review: identical(review, _unchanged)
         ? this.review
         : review as VaultReview?,
+    autofill: identical(autofill, _unchanged)
+        ? this.autofill
+        : autofill as AutofillPolicy?,
   );
 
   Uint8List encodePayload() => Uint8List.fromList(
     utf8.encode(
       jsonEncode({
-        'v': review == null ? 1 : 2,
-        if (review != null) 'review': review!.toJson(),
+        'v': autofill != null
+            ? 3
+            : review == null
+            ? 1
+            : 2,
+        if (review != null || autofill != null) 'review': review?.toJson(),
+        if (autofill != null) 'autofill': autofill!.toJson(),
         'title': title,
         'fields': fields,
         'folderId': folderId,
@@ -177,13 +192,14 @@ final class VaultItem {
         'folderId',
         'tags',
         'favourite',
-        if (value is Map && value['v'] == 2) 'review',
+        if (value is Map && {2, 3}.contains(value['v'])) 'review',
+        if (value is Map && value['v'] == 3) 'autofill',
       };
       if (value is! Map<String, dynamic> ||
           value.length != keys.length ||
           !keys.every(value.containsKey) ||
           value['v'] is! int ||
-          !{1, 2}.contains(value['v']) ||
+          !{1, 2, 3}.contains(value['v']) ||
           value['title'] is! String ||
           value['fields'] is! Map<String, dynamic> ||
           value['tags'] is! List ||
@@ -199,7 +215,12 @@ final class VaultItem {
         folderId: value['folderId'] as String?,
         tags: List<String>.from(value['tags'] as List),
         favourite: value['favourite'] as bool,
-        review: value['v'] == 2 ? VaultReview.fromJson(value['review']) : null,
+        review: value['v'] == 2 || (value['v'] == 3 && value['review'] != null)
+            ? VaultReview.fromJson(value['review'])
+            : null,
+        autofill: value['v'] == 3
+            ? AutofillPolicy.fromJson(value['autofill'])
+            : null,
       );
     } catch (_) {
       throw const VaultDataException();
@@ -375,7 +396,30 @@ final class LocalVault {
     }).whenComplete(snapshot.clear);
   }
 
-  Future<LocalVaultSession> unlock(Uint8List password) async {
+  Future<VaultHeader> deviceUnlockHeader() => _serial(
+    () async => VaultHeader.decode(
+      (await _database.select(_database.localVaultHeaders).getSingle()).header,
+    ),
+  );
+  Future<LocalVaultSession> unlock(Uint8List password) =>
+      _unlockUsing((header) => _crypto.unlock(header, password));
+  Future<LocalVaultSession> unlockDeviceCapsule(Uint8List capsule) async {
+    try {
+      return await _unlockUsing(
+        (header) async => _crypto.unlockDeviceCapsule(header, capsule),
+      );
+    } finally {
+      try {
+        capsule.fillRange(0, capsule.length, 0);
+      } on UnsupportedError {
+        /* VM-owned transport view. */
+      }
+    }
+  }
+
+  Future<LocalVaultSession> _unlockUsing(
+    Future<UnlockedVault> Function(VaultHeader) open,
+  ) async {
     _available();
     if (_unlocking || _session != null) throw const VaultStorageException();
     final epoch = ++_epoch;
@@ -387,17 +431,15 @@ final class LocalVault {
           .select(_database.localVaultHeaders)
           .getSingle();
       if (_closed || epoch != _epoch) throw const VaultLockedException();
-      unlocked = await _crypto.unlock(
-        VaultHeader.decode(headerRow.header),
-        password,
-      );
+      unlocked = await open(VaultHeader.decode(headerRow.header));
       if (_closed || epoch != _epoch) throw const VaultLockedException();
       final snapshot = await _database.transaction(() async {
         final current = await _database
             .select(_database.localVaultHeaders)
             .getSingle();
-        if (current.header != headerRow.header)
+        if (current.header != headerRow.header) {
           throw const VaultChangedException();
+        }
         if (current.generation < 0) throw const VaultDataException();
         final records =
             await (_database.select(_database.localVaultRecords)
@@ -506,6 +548,11 @@ final class LocalVault {
 }
 
 final class LocalVaultSession {
+  Uint8List createDeviceCapsule() {
+    _active();
+    return _key!.createDeviceCapsule();
+  }
+
   LocalVaultSession._(
     this._owner,
     this._epoch,
@@ -522,8 +569,9 @@ final class LocalVaultSession {
     if (_key == null ||
         _owner._closed ||
         _owner._epoch != _epoch ||
-        !identical(_owner._session, this))
+        !identical(_owner._session, this)) {
       throw const VaultLockedException();
+    }
   }
 
   List<VaultItem> get items {
@@ -628,8 +676,9 @@ final class LocalVaultSession {
         final old = await (database.select(
           database.localVaultRecords,
         )..where((row) => row.id.equals(id))).getSingleOrNull();
-        if (old?.deleted == true && changed.containsKey(id))
+        if (old?.deleted == true && changed.containsKey(id)) {
           throw const VaultDataException();
+        }
         final revision = (old?.revision ?? 0) + 1;
         final envelope = encrypted[id] ?? old?.envelope;
         if (envelope == null) throw const VaultDataException();

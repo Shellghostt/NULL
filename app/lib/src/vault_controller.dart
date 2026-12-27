@@ -8,7 +8,10 @@ import 'package:null_core/null_core.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
+import 'device_unlock.dart';
+
 part 'vault_sync_controller.dart';
+part 'device_unlock_controller.dart';
 
 enum VaultStage {
   loading,
@@ -32,8 +35,14 @@ class VaultController extends ChangeNotifier {
   VaultController({
     Future<LocalVault> Function()? openVault,
     VaultTimerFactory? timerFactory,
+    DeviceUnlockBridge? deviceUnlock,
   }) : _openVault = openVault ?? _openDefaultVault,
-       _timerFactory = timerFactory ?? Timer.new;
+       _timerFactory = timerFactory ?? Timer.new,
+       _deviceUnlock = deviceUnlock ?? DeviceUnlockBridge();
+  final DeviceUnlockBridge _deviceUnlock;
+  bool _biometricAvailable = false,
+      _biometricEnrolled = false,
+      _passwordUnlocked = false;
   final Future<LocalVault> Function() _openVault;
   final VaultTimerFactory _timerFactory;
   LocalVault? _store;
@@ -104,6 +113,7 @@ class VaultController extends ChangeNotifier {
       _hasVault = await store.exists;
       if (_disposed) return;
       _stage = _hasVault ? VaultStage.locked : VaultStage.setup;
+      if (_hasVault) unawaited(refreshBiometrics());
     } catch (_) {
       _stage = VaultStage.failure;
       _error = 'Could not open local storage. Close NULL and try again.';
@@ -210,6 +220,7 @@ class VaultController extends ChangeNotifier {
         return false;
       }
       _session = session;
+      _passwordUnlocked = true;
       _stage = VaultStage.unlocked;
       touch();
       return true;
@@ -368,6 +379,8 @@ class VaultController extends ChangeNotifier {
   void lock({String? message}) {
     if (_disposed) return;
     _epoch++;
+    _passwordUnlocked = false;
+    unawaited(_deviceUnlock.cancel());
     _endSync();
     _syncState = null;
     _syncPending = 0;

@@ -22,3 +22,11 @@ Normal payloads retain v1. Records requiring conflict/folder review use
 Review annotations are encrypted and replicated; they do not alter or truncate
 the title. Explicit resolution returns the payload to v1. Older clients that do
 not support payload v2 reject it rather than silently dropping its review state.
+
+Milestone 6 emits payload v3 for records with autofill policy:
+`{v:3,title,fields,folderId,tags,favourite,review,autofill}`. The nullable review
+retains v2 semantics. Autofill contains bounded `associations` (package,
+lowercase SHA-256 certificate, browser boolean) and `additionalHosts`.
+Both remain authenticated encrypted content through sync, backups and edits.
+Readers continue accepting v1/v2; clients without v3 support fail closed.
+See [android-v1.md](android-v1.md) for device key and matching behavior.

@@ -181,6 +181,9 @@ class _ItemEditorState extends State<ItemEditor> {
         .toList();
     VaultItem item;
     try {
+      final existing = widget.controller.items
+          .where((value) => value.id == _id)
+          .firstOrNull;
       item = VaultItem(
         id: _id,
         type: _type,
@@ -192,6 +195,8 @@ class _ItemEditorState extends State<ItemEditor> {
         folderId: _folder.isEmpty ? null : _folder,
         tags: tags,
         favourite: _type != 'folder' && _favourite,
+        review: existing?.review,
+        autofill: existing?.autofill,
       );
     } catch (_) {
       ScaffoldMessenger.of(context).showSnackBar(
