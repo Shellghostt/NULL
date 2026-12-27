@@ -15,6 +15,8 @@ import 'src/vault_screen.dart';
 import 'src/vault_documents.dart';
 import 'src/data_tools_screen.dart';
 import 'src/sync_screen.dart';
+import 'src/android_integration_screen.dart';
+import 'src/autofill_app.dart';
 
 final vaultControllerProvider = Provider<VaultController>((ref) {
   final controller = VaultController();
@@ -26,6 +28,12 @@ final vaultControllerProvider = Provider<VaultController>((ref) {
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ProviderScope(child: NullApp()));
+}
+
+@pragma('vm:entry-point')
+void autofillMain() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const AutofillApp());
 }
 
 class NullApp extends ConsumerStatefulWidget {
@@ -89,6 +97,11 @@ class _NullAppState extends ConsumerState<NullApp> with WidgetsBindingObserver {
         }
       },
       routes: [
+        GoRoute(
+          path: '/android',
+          pageBuilder: (context, state) =>
+              page(state, AndroidIntegrationScreen(controller: _controller)),
+        ),
         for (final path in ['/sync', '/join'])
           GoRoute(
             path: path,

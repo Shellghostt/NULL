@@ -22,8 +22,9 @@ T _guard<T>(T Function() action) {
 void _id(String value) {
   if (value.isEmpty ||
       value.length > 128 ||
-      RegExp('[^a-zA-Z0-9_-]').hasMatch(value))
+      RegExp('[^a-zA-Z0-9_-]').hasMatch(value)) {
     _fail();
+  }
 }
 
 const _types = {'login', 'note', 'apiKey', 'sshKey', 'folder'};
@@ -34,8 +35,9 @@ void _type(String value) {
 Map<String, dynamic> _object(Object? value, Set<String> fields) {
   if (value is! Map<String, dynamic> ||
       value.length != fields.length ||
-      !fields.every(value.containsKey))
+      !fields.every(value.containsKey)) {
     _fail();
+  }
   return value;
 }
 
@@ -49,8 +51,9 @@ Uint8List _binary(String value, int minimum, int maximum) {
   final decoded = base64Decode(value);
   if (decoded.length < minimum ||
       decoded.length > maximum ||
-      base64Encode(decoded) != value)
+      base64Encode(decoded) != value) {
     _fail();
+  }
   return decoded;
 }
 
@@ -366,6 +369,44 @@ final class VaultCrypto {
     }
   }
 
+  /// Only for a capsule released by an authenticated platform key operation.
+  /// Consumes all input bytes and authenticates the exact canonical header.
+  UnlockedVault unlockDeviceCapsule(VaultHeader header, Uint8List input) {
+    final capsule = Uint8List.fromList(input);
+    try {
+      input.fillRange(0, input.length, 0);
+    } on UnsupportedError {
+      /* VM-owned transport view. */
+    }
+    UnlockedVault? owned;
+    try {
+      return _guard(() {
+        if (capsule.length < 34 || capsule.length > 4096 || capsule[0] != 1) {
+          _fail();
+        }
+        final key = Uint8List.fromList(capsule.sublist(1, 33));
+        try {
+          owned = UnlockedVault._(this, header, _sodium.secureCopy(key));
+        } finally {
+          key.fillRange(0, key.length, 0);
+        }
+        final proof = EncryptedRecord.decode(utf8.decode(capsule.sublist(33)));
+        final plain = owned!.openRecord(proof, 'NULL_device_unlock_v1', 'note');
+        try {
+          if (utf8.decode(plain) != header.encode()) _fail();
+        } finally {
+          plain.fillRange(0, plain.length, 0);
+        }
+        final result = owned!;
+        owned = null;
+        return result;
+      });
+    } finally {
+      owned?.dispose();
+      capsule.fillRange(0, capsule.length, 0);
+    }
+  }
+
   UnlockedVault recover(VaultHeader header, SecureKey recoveryKey) => _guard(
     () {
       if (recoveryKey.length != 32) _fail();
@@ -381,6 +422,24 @@ final class VaultCrypto {
 
 /// Owns a native vault key. Caller clears returned plaintext and disposes on lock.
 final class UnlockedVault {
+  /// The caller immediately gives this bounded buffer to the OS key operation,
+  /// then wipes it. Never persist it without platform authenticated encryption.
+  Uint8List createDeviceCapsule() => _guard(() {
+    final plain = Uint8List.fromList(utf8.encode(_header.encode())),
+        key = _activeKey.extractBytes();
+    try {
+      final proof = utf8.encode(
+        sealRecord('NULL_device_unlock_v1', 'note', plain).encode(),
+      );
+      final output = Uint8List(33 + proof.length)..[0] = 1;
+      output.setRange(1, 33, key);
+      output.setRange(33, output.length, proof);
+      return output;
+    } finally {
+      plain.fillRange(0, plain.length, 0);
+      key.fillRange(0, key.length, 0);
+    }
+  });
   UnlockedVault._(this._crypto, this._header, this._key);
   final VaultCrypto _crypto;
   VaultHeader _header;
@@ -432,8 +491,9 @@ final class UnlockedVault {
   ) => _guard(() {
     if (record.vaultId != _header.vaultId ||
         record.recordId != expectedId ||
-        record.type != expectedType)
+        record.type != expectedType) {
       _fail();
+    }
     return _crypto._open(_activeKey, record._box, record._context);
   });
 

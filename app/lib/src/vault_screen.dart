@@ -830,6 +830,17 @@ class VaultScreenState extends State<VaultScreen> {
       children: [
         Text('Settings', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 24),
+        if (widget.controller.androidIntegrationSupported)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.fingerprint),
+            title: const Text('Android unlock and autofill'),
+            subtitle: const Text(
+              'Biometrics, signed app permissions and autofill',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/android'),
+          ),
         ListTile(
           key: const ValueKey('open-data-tools'),
           contentPadding: EdgeInsets.zero,
