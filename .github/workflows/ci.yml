@@ -115,10 +115,6 @@ jobs:
           printf 'no\n' | avdmanager create avd --name null_ci --package 'system-images;android-29;default;x86_64' --device pixel_2 --path "$ANDROID_AVD_HOME/null_ci.avd" --force
           avdmanager list avd
           test -f "$ANDROID_AVD_HOME/null_ci.ini"
-      - name: Build synthetic Android autofill target
-        # The synthetic target has no runtime dependencies or network access.
-        if: matrix.platform == 'android'
-        run: bash app/android/gradlew --no-daemon --project-dir test_apps/autofill_android assembleDebug
       - name: Build Android APKs
         if: matrix.platform == 'android'
         working-directory: app
@@ -143,6 +139,11 @@ jobs:
           free -h
         env:
           RUN_EMULATOR: ${{ inputs.android_emulator || false }}
+      - name: Build synthetic Android autofill target
+        # Flutter's APK build generates the ignored Gradle wrapper used here.
+        # The synthetic target has no runtime dependencies or network access.
+        if: matrix.platform == 'android'
+        run: bash app/android/gradlew --no-daemon --project-dir test_apps/autofill_android assembleDebug
       - name: Boot Android emulator
         if: matrix.platform == 'android' && inputs.android_emulator == true
         run: |
