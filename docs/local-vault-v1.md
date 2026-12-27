@@ -11,3 +11,14 @@ An optimistic database generation is compared-and-incremented in the same write 
 Prepare a new vault through the existing crypto API, confirm recovery material, then initialize the database with its encrypted header. Do not overwrite an existing header. Unlock derives off the UI isolate and authenticates all live records before publishing a session. Lock invalidates pending unlock attempts, disposes native keys, and clears the session cache. An encrypted write already committing during a lock may finish durably, but must never republish plaintext into the locked session. Close waits for writes and closes SQLite. Wrong credentials, malformed records, and database failures use generic errors.
 
 Before Flutter vault screens: approve phone/desktop light/dark mockups, then create the vault-ui skill and port the approved tokens. The application layer must implement inactivity/background/OS locking, cancel late unlock results, block Android screenshots before accepting secrets, and clear detail/search state on lock. No biometric credential persistence, import/export, or network sync in this milestone. Use synthetic data only until release review gates are met.
+
+Milestone 5 extends SQLite to schema 2; the existing encrypted header/records and
+outbox are retained. See [sync-v1.md](sync-v1.md) for the durable operation,
+checkpoint, shadow, inbox and encrypted credential-intent tables.
+
+Normal payloads retain v1. Records requiring conflict/folder review use
+`{v:2,title,fields,folderId,tags,favourite,review}` where review is
+`{originalId,localDeleted,kind}` and kind is `versions` or `folderRepair`.
+Review annotations are encrypted and replicated; they do not alter or truncate
+the title. Explicit resolution returns the payload to v1. Older clients that do
+not support payload v2 reject it rather than silently dropping its review state.

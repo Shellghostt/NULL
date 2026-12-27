@@ -14,6 +14,7 @@ import 'src/vault_controller.dart';
 import 'src/vault_screen.dart';
 import 'src/vault_documents.dart';
 import 'src/data_tools_screen.dart';
+import 'src/sync_screen.dart';
 
 final vaultControllerProvider = Provider<VaultController>((ref) {
   final controller = VaultController();
@@ -72,19 +73,34 @@ class _NullAppState extends ConsumerState<NullApp> with WidgetsBindingObserver {
           case VaultStage.failure:
             return path == '/' ? null : '/';
           case VaultStage.setup:
-            return path == '/setup' || path == '/restore' ? null : '/setup';
+            return path == '/setup' || path == '/restore' || path == '/join'
+                ? null
+                : '/setup';
           case VaultStage.recovery:
             return path == '/setup' ? null : '/setup';
           case VaultStage.locked:
           case VaultStage.unlocking:
             return path == '/unlock' ? null : '/unlock';
           case VaultStage.unlocked:
+            if (path == '/join') return '/sync';
             return path == '/' || path == '/unlock' || path == '/setup'
                 ? '/vault'
                 : null;
         }
       },
       routes: [
+        for (final path in ['/sync', '/join'])
+          GoRoute(
+            path: path,
+            pageBuilder: (context, state) => page(
+              state,
+              SyncScreen(
+                controller: _controller,
+                clipboard: _clipboard,
+                join: path == '/join',
+              ),
+            ),
+          ),
         GoRoute(
           path: '/tools',
           pageBuilder: (context, state) => page(

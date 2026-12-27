@@ -3,13 +3,17 @@ import 'dart:io';
 import 'package:flutter_driver/flutter_driver.dart';
 import 'package:integration_test/common.dart';
 
-Future<void> runNativeCheck(String completionField, String label) async {
+Future<void> runNativeCheck(
+  String completionField,
+  String label, {
+  Duration timeout = const Duration(minutes: 3),
+}) async {
   driverLog = (_, _) {};
   FlutterDriver? driver;
   try {
     driver = await FlutterDriver.connect(logCommunicationToFile: false);
     final response = Response.fromJson(
-      await driver.requestData(null, timeout: const Duration(minutes: 3)),
+      await driver.requestData(null, timeout: timeout),
     );
     if (!response.allTestsPassed || response.data?[completionField] != true) {
       stderr.writeln('$label failed or did not execute.');

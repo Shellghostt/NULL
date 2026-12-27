@@ -387,6 +387,20 @@ final class UnlockedVault {
   SecureKey? _key;
   SecureKey get _activeKey => _key ?? _fail();
 
+  VaultHeader get header {
+    _activeKey;
+    return _header;
+  }
+
+  /// Established native constant-time comparison; exposes neither key.
+  bool hasSameVaultKey(UnlockedVault other) => _guard(() {
+    if (_header.vaultId != other._header.vaultId) return false;
+    return _activeKey.runUnlockedSync(
+      (a) =>
+          other._activeKey.runUnlockedSync((b) => _crypto._sodium.memcmp(a, b)),
+    );
+  });
+
   EncryptedRecord sealRecord(
     String recordId,
     String type,
