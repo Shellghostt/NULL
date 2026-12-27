@@ -18,10 +18,10 @@ Do not run `flutter drive` against `dev.shellghost.null_vault`. Flutter's driver
 
 ```powershell
 # From app/, after sourcing scripts/dev-env.ps1
-flutter build apk --debug --target-platform android-arm64 --target integration_test/android_integration_test.dart --dart-define=NULL_M6_FIXTURE=true
+flutter build apk --debug --target-platform android-arm64 --target integration_test/android_integration_check.dart --dart-define=NULL_M6_FIXTURE=true
 # Use the installed Android build-tools aapt to inspect this APK first.
 # Reject unless package name is exactly dev.shellghost.null_vault.m6test.
-flutter drive --use-application-binary build/app/outputs/flutter-apk/app-debug.apk --driver=test_driver/android_integration_driver.dart --target=integration_test/android_integration_test.dart --dart-define=NULL_M6_FIXTURE=true --keep-app-running -d <device>
+flutter drive --use-application-binary build/app/outputs/flutter-apk/app-debug.apk --driver=test_driver/android_integration_driver.dart --target=integration_test/android_integration_check.dart --dart-define=NULL_M6_FIXTURE=true --keep-app-running -d <device>
 ```
 
 The integration target independently verifies its application-data directory has the `.m6test` package segment before opening or deleting any database. It uses only synthetic credentials. Per-use enrollment and unlock require the owner's biometric approval. Do not photograph biometric prompts or dump platform channels. Test key deletion/fallback is not proof that every enrollment-change or vendor-specific invalidation path has passed; those remain release checks.
