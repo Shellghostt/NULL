@@ -119,7 +119,8 @@ ThemeData vaultTheme({required bool dark, required bool phone}) {
         surfaceContainerHighest: c.raised,
         primaryContainer: c.selection,
         onPrimaryContainer: c.ink,
-        error: VaultDesign.error,
+        error: dark ? const Color(0xffff918b) : VaultDesign.error,
+        onError: dark ? const Color(0xff3b0607) : const Color(0xffffffff),
       );
   return ThemeData(
     useMaterial3: true,

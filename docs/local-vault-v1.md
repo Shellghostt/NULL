@@ -16,6 +16,11 @@ Milestone 5 extends SQLite to schema 2; the existing encrypted header/records an
 outbox are retained. See [sync-v1.md](sync-v1.md) for the durable operation,
 checkpoint, shadow, inbox and encrypted credential-intent tables.
 
+Schema creation and the supported schema-1 upgrade run in transactions including
+the version marker. Interrupted upgrades roll back partial tables and preserve
+pending encrypted edits. Unknown/future schema versions are refused rather than
+silently downgraded; use a compatible client or a verified independent backup.
+
 Normal payloads retain v1. Records requiring conflict/folder review use
 `{v:2,title,fields,folderId,tags,favourite,review}` where review is
 `{originalId,localDeleted,kind}` and kind is `versions` or `folderRepair`.

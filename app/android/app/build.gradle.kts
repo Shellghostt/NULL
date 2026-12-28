@@ -10,6 +10,8 @@ val fixtureDefines = providers.gradleProperty("dart-defines").orNull.orEmpty().s
     runCatching { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }.getOrNull()
 }
 val syntheticFixture = fixtureDefines.contains("NULL_M6_FIXTURE=true")
+val hardeningFixture = fixtureDefines.contains("NULL_M7_FIXTURE=true")
+require(!(syntheticFixture && hardeningFixture)) { "Choose one isolated fixture." }
 
 android {
     namespace = "dev.shellghost.null_vault"
@@ -25,7 +27,12 @@ android {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "dev.shellghost.null_vault"
         if (syntheticFixture) applicationIdSuffix = ".m6test"
-        manifestPlaceholders["nullAppLabel"] = if (syntheticFixture) "NULL test" else "NULL"
+        if (hardeningFixture) applicationIdSuffix = ".m7test"
+        manifestPlaceholders["nullAppLabel"] = when {
+            syntheticFixture -> "NULL test"
+            hardeningFixture -> "NULL benchmark"
+            else -> "NULL"
+        }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 29

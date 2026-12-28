@@ -398,11 +398,14 @@ class _AuthScreenState extends State<AuthScreen> {
                         if (controller.error != null &&
                             stage != VaultStage.failure) ...[
                           const SizedBox(height: 16),
-                          Text(
-                            controller.error!,
-                            key: const ValueKey('auth-error'),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              controller.error!,
+                              key: const ValueKey('auth-error'),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
                             ),
                           ),
                         ],

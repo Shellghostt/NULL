@@ -98,6 +98,17 @@ jobs:
         if: matrix.platform != 'android'
         working-directory: app
         run: flutter build '${{ matrix.platform }}' --release
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Desktop packaging rehearsal
+        if: matrix.platform != 'android'
+        run: |
+          if [ '${{ matrix.platform }}' = windows ]; then
+            node scripts/package-preview.mjs windows app/build/windows/x64/runner/Release app/build/package-preview/windows
+          else
+            node scripts/package-preview.mjs linux app/build/linux/x64/release/bundle app/build/package-preview/linux
+          fi
       - name: Android SDK
         if: matrix.platform == 'android'
         run: |
@@ -144,6 +155,9 @@ jobs:
         # The synthetic target has no runtime dependencies or network access.
         if: matrix.platform == 'android'
         run: bash app/android/gradlew --no-daemon --project-dir test_apps/autofill_android assembleDebug
+      - name: Android packaging rehearsal
+        if: matrix.platform == 'android'
+        run: node scripts/package-preview.mjs android app/build/app/outputs/flutter-apk/app-debug.apk app/build/package-preview/android
       - name: Boot Android emulator
         if: matrix.platform == 'android' && inputs.android_emulator == true
         run: |
@@ -190,6 +204,7 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           path: |
+            app/build/package-preview/
             app/build/windows/x64/runner/Release/
             app/build/linux/x64/release/bundle/
             app/build/app/outputs/flutter-apk/app-debug.apk

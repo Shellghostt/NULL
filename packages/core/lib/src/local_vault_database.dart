@@ -54,12 +54,19 @@ class LocalVaultDatabase extends _$LocalVaultDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (m) async {
+    onCreate: (m) => transaction(() async {
       await m.createAll();
       await _createSync();
-    },
+      await customStatement('PRAGMA user_version=2');
+    }),
     onUpgrade: (m, from, to) async {
-      if (from < 2) await _createSync();
+      if (from != 1 || to != 2) {
+        throw StateError('Unsupported vault schema version.');
+      }
+      await transaction(() async {
+        await _createSync();
+        await customStatement('PRAGMA user_version=2');
+      });
     },
   );
 
