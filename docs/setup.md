@@ -17,7 +17,7 @@ flutter pub get --enforce-lockfile
 flutter run -d windows
 ```
 
-The window should show **NULL**, **Setup ready**, and a notice that password storage is unavailable. A failed native check shows a generic retry message, never exception contents. Close the window to quit. The public probe uses the platform application-support directory; no user vault is created.
+The window shows NULL's local vault setup or unlock screen. Use synthetic data in this development preview. A storage/native failure shows a generic retry message. See [setup, backup and upgrade procedures](backup-and-upgrades.md).
 
 Additional checks from app/:
 
@@ -57,7 +57,7 @@ Visit http://127.0.0.1:8787/health. Expected response after local migrations:
 {"status":"ok","database":"ready"}
 ```
 
-Tests create isolated temporary D1 state and start loopback-only Workers. They cover migrated storage, missing storage, unknown APIs, and rejected health mutations. Production account, vault, session, and sync schemas do not exist.
+Tests create isolated temporary D1 state and start loopback-only Workers. They cover authentication, sync, atomicity, admission/storage bounds and migrated storage. See [the server contract](../server/README.md). The checked-in configuration does not identify a production database.
 
 wrangler.jsonc intentionally contains an all-zero synthetic database ID and disables workers.dev, preview URLs, and observability. Do not deploy it as-is. No real tokens belong in .dev.vars, fixtures, logs, or commits. If later cloud access is authorized, use the provider's external credential storage and a separate development database/configuration.
 
@@ -84,14 +84,16 @@ It requires the Linux Flutter SDK and Linux native packages installed during set
 
 Private source is hosted at https://github.com/Shellghostt/NULL. Each milestone uses its own branch and PR against main; merging requires explicit user approval. CI runs on PRs and main, with manual dispatch available. Treat the current PR's checks as the authoritative hosted result, not the existence of a workflow file.
 
-Milestone 1 routine CI and the Cloudflare smoke check passed; temporary cloud resources were removed. Milestone 2 is now authorized on its own branch. Dependent milestone PRs may target the preceding milestone branch until it merges, then retarget main. Never merge without explicit approval. Android emulator execution remains deferred.
+Milestones 0–6 were merged by the owner. Hardening work uses its own milestone branch and PR. Never merge without explicit approval. Android emulator execution remains deferred.
 
-## Milestone 2 preview
+## Current development preview
 
-Run `flutter run -d windows` from app, or install the normal arm64 debug APK on the authorized phone. The updated preview version is 0.2.0+2. Test APKs use the same development application ID: reinstall the normal APK after an integration test so tapping NULL opens the app rather than the test runner. Preserve app data; do not uninstall or clear storage to update.
+Run `flutter run -d windows` from app, or install the normal arm64 debug APK in place on the authorized phone. The hardening preview is 0.7.0+7. Preserve app data; do not uninstall or clear storage to update. Phone integration and performance tests use distinct `.m6test` and `.m7test` application IDs. Never run Flutter drive against the normal package.
 
 Create a synthetic master password (at least 15 characters), save the generated recovery key outside the app, acknowledge it, then unlock. This preview stores encrypted items locally. Use the phone widgets or desktop sidebar to browse; use New item for logins, notes, API/SSH text and folders. Editing supports tags and favourites. Search stays in unlocked memory. Ctrl+K searches, Ctrl+N creates an item, and Ctrl+L locks on desktop.
 
-Settings switches light/dark mode. Five minutes of inactivity or Android backgrounding locks the vault. Where desktop session notifications are unavailable, Settings explains the manual-lock requirement. Android blocks capture before secret input. Recovery restore, backups, sync, autofill and biometrics remain deferred. Use only synthetic data until the release review and backup-restoration gates pass.
+Settings switches light/dark mode. Five minutes of inactivity or Android backgrounding locks the vault. Where desktop session notifications are unavailable, Settings explains the manual-lock requirement. Android blocks capture before secret input. Encrypted backup/restore, optional memory-session sync and Android biometric/autofill integration are implemented. Use only synthetic data until independent review and release gates pass.
 
 Core tests are `dart test --reporter expanded` in packages/core. App tests are `flutter test --reporter expanded`. Desktop native checks use `flutter test integration_test -d windows` or `xvfb-run -a flutter test integration_test -d linux`. Phone integration requires an isolated application ID and `--keep-app-running`; follow [the Android procedure](android-v1.md). Flutter drive can uninstall its target during cleanup, including its data. Never target the normal phone installation with that command.
+
+Run `scripts/test-android-m7.ps1 -Device <serial>` for the isolated 1,000-item profile benchmark. It verifies the APK package ID and writes aggregate frame/interaction metrics only to `.local/m7-phone-performance.json`. It does not change the selected autofill provider. Profile on physical hardware rather than using debug/emulator timings; see [Flutter's performance guidance](https://docs.flutter.dev/perf/ui-performance).

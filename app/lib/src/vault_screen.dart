@@ -275,6 +275,7 @@ class VaultScreenState extends State<VaultScreen> {
                   ),
                 )
               : ListView.builder(
+                  key: const ValueKey('vault-item-list'),
                   padding: EdgeInsets.symmetric(horizontal: phone ? 16 : 0),
                   itemCount: shown.length,
                   itemBuilder: (context, index) {
@@ -510,88 +511,145 @@ class VaultScreenState extends State<VaultScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
+        if (scale > 1.3)
+          for (final tile in [
+            (
+              title: 'Vault',
+              count: entries.length,
+              icon: Icons.lock_outline,
+              fill: VaultDesign.blue,
+              filter: 'all',
+            ),
+            (
+              title: 'Favourites',
+              count: favourites.length,
+              icon: Icons.star_border_rounded,
+              fill: null,
+              filter: 'favourites',
+            ),
+            (
+              title: 'Secure notes',
+              count: entries.where((item) => item.type == 'note').length,
+              icon: Icons.note_outlined,
+              fill: VaultDesign.lilac,
+              filter: 'note',
+            ),
+            (
+              title: 'Folders',
+              count: items.where((item) => item.type == 'folder').length,
+              icon: Icons.folder_outlined,
+              fill: VaultDesign.sage,
+              filter: 'folders',
+            ),
+            (
+              title: 'Keys',
+              count: entries
+                  .where(
+                    (item) => item.type == 'apiKey' || item.type == 'sshKey',
+                  )
+                  .length,
+              icon: Icons.key_outlined,
+              fill: VaultDesign.slate,
+              filter: 'keys',
+            ),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
               child: SizedBox(
-                height: tall,
+                height: 140 * scale,
                 child: _tile(
-                  title: 'Vault',
-                  count: entries.length,
-                  icon: Icons.lock_outline,
-                  fill: VaultDesign.blue,
-                  large: true,
-                  action: () => _setFilter('all'),
+                  title: tile.title,
+                  count: tile.count,
+                  icon: tile.icon,
+                  fill: tile.fill,
+                  action: () => _setFilter(tile.filter),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: short,
-                    child: _tile(
-                      title: 'Favourites',
-                      count: favourites.length,
-                      icon: Icons.star_border_rounded,
-                      action: () => _setFilter('favourites'),
-                    ),
+            )
+        else ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: tall,
+                  child: _tile(
+                    title: 'Vault',
+                    count: entries.length,
+                    icon: Icons.lock_outline,
+                    fill: VaultDesign.blue,
+                    large: true,
+                    action: () => _setFilter('all'),
                   ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: short,
-                    child: _tile(
-                      title: 'Secure notes',
-                      count: entries
-                          .where((item) => item.type == 'note')
-                          .length,
-                      icon: Icons.note_outlined,
-                      fill: VaultDesign.lilac,
-                      action: () => _setFilter('note'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: short,
+                      child: _tile(
+                        title: 'Favourites',
+                        count: favourites.length,
+                        icon: Icons.star_border_rounded,
+                        action: () => _setFilter('favourites'),
+                      ),
                     ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: short,
+                      child: _tile(
+                        title: 'Secure notes',
+                        count: entries
+                            .where((item) => item.type == 'note')
+                            .length,
+                        icon: Icons.note_outlined,
+                        fill: VaultDesign.lilac,
+                        action: () => _setFilter('note'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 112 * scale,
+                  child: _tile(
+                    title: 'Folders',
+                    count: items.where((item) => item.type == 'folder').length,
+                    icon: Icons.folder_outlined,
+                    fill: VaultDesign.sage,
+                    action: () => _setFilter('folders'),
                   ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 112 * scale,
-                child: _tile(
-                  title: 'Folders',
-                  count: items.where((item) => item.type == 'folder').length,
-                  icon: Icons.folder_outlined,
-                  fill: VaultDesign.sage,
-                  action: () => _setFilter('folders'),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: SizedBox(
-                height: 112 * scale,
-                child: _tile(
-                  title: 'Keys',
-                  count: entries
-                      .where(
-                        (item) =>
-                            item.type == 'apiKey' || item.type == 'sshKey',
-                      )
-                      .length,
-                  icon: Icons.key_outlined,
-                  fill: VaultDesign.slate,
-                  action: () => _setFilter('keys'),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 112 * scale,
+                  child: _tile(
+                    title: 'Keys',
+                    count: entries
+                        .where(
+                          (item) =>
+                              item.type == 'apiKey' || item.type == 'sshKey',
+                        )
+                        .length,
+                    icon: Icons.key_outlined,
+                    fill: VaultDesign.slate,
+                    action: () => _setFilter('keys'),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         Row(
           children: [
@@ -905,7 +963,7 @@ class VaultScreenState extends State<VaultScreen> {
         ),
         const SizedBox(height: 24),
         Text(
-          'Development preview. Use synthetic data only. Sync, autofill, and biometric unlock are not available in this milestone.',
+          'Development preview. Use synthetic data only until independent security review and release validation are complete.',
           style: TextStyle(color: c.muted, height: 1.6),
         ),
         const SizedBox(height: 24),
@@ -1039,14 +1097,17 @@ class VaultScreenState extends State<VaultScreen> {
                         ),
                         icon: const Icon(Icons.arrow_back),
                       ),
-                    const Text(
-                      'NULL',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
+                    const Expanded(
+                      child: Text(
+                        'NULL',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     IconButton.outlined(
                       tooltip: 'Change colour theme',
                       onPressed: widget.onTheme,

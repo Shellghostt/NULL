@@ -46,6 +46,17 @@ void main() {
       folderId: 'folder',
       tags: ['synthetic-tag'],
       favourite: true,
+      review: VaultReview(originalId: 'original_login', localDeleted: false),
+      autofill: AutofillPolicy(
+        associations: [
+          AutofillAssociation(
+            package: 'com.example.synthetic',
+            certificate: 'a' * 64,
+            browser: false,
+          ),
+        ],
+        additionalHosts: ['extra.null.example'],
+      ),
       fields: {
         'password': 'synthetic-backup-secret',
         'totp': 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
@@ -65,6 +76,11 @@ void main() {
     expect(snapshot.items.last.fields['password'], 'synthetic-backup-secret');
     expect(snapshot.items.last.folderId, 'folder');
     expect(snapshot.items.last.favourite, isTrue);
+    expect(
+      jsonEncode(snapshot.items.last.autofill!.toJson()),
+      jsonEncode(items.last.autofill!.toJson()),
+    );
+    expect(snapshot.items.last.review!.originalId, 'original_login');
     final directory = await Directory.systemTemp.createTemp('null-backup-');
     final file = File('${directory.path}/vault.sqlite');
     final crypto = await VaultCrypto.initialize();
@@ -77,6 +93,15 @@ void main() {
       await store.initializeCreated(created, snapshot.items);
       final session = await store.unlock(_bytes('synthetic-new-master'));
       expect(session.items.length, 2);
+      final restoredLogin = session.items.singleWhere(
+        (item) => item.id == 'login',
+      );
+      expect(
+        jsonEncode(restoredLogin.autofill!.toJson()),
+        jsonEncode(items.last.autofill!.toJson()),
+      );
+      expect(restoredLogin.review!.originalId, 'original_login');
+      expect(AutofillMatcher.eligible(restoredLogin), isFalse);
       expect(
         session.items.singleWhere((item) => item.id == 'login').fields['totp'],
         items.last.fields['totp'],
