@@ -19,8 +19,13 @@ await mkdir(output,{recursive:true});
 const staging = await mkdtemp(path.join(output,'.package-'));
 const unpacked = await mkdtemp(path.join(output,'.verify-'));
 const sha = async filename => createHash('sha256').update(await readFile(filename)).digest('hex');
+// Git Bash prepends GNU tar on hosted Windows runners; it cannot create ZIPs.
+// Select Windows' ZIP-capable bsdtar explicitly instead of depending on PATH.
+const archiveTool = process.platform === 'win32'
+  ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+  : 'tar';
 const run = args => {
-  const result = spawnSync('tar',args,{encoding:'utf8',windowsHide:true});
+  const result = spawnSync(archiveTool,args,{encoding:'utf8',windowsHide:true});
   if(result.error || result.status!==0) throw new Error('Archive creation or verification failed.');
   return result.stdout;
 };
