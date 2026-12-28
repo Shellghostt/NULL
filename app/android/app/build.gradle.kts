@@ -13,6 +13,18 @@ val syntheticFixture = fixtureDefines.contains("NULL_M6_FIXTURE=true")
 val hardeningFixture = fixtureDefines.contains("NULL_M7_FIXTURE=true")
 require(!(syntheticFixture && hardeningFixture)) { "Choose one isolated fixture." }
 
+val productionSigning = listOf("NULL_SIGNING_STORE_FILE", "NULL_SIGNING_STORE_PASSWORD",
+    "NULL_SIGNING_KEY_ALIAS", "NULL_SIGNING_KEY_PASSWORD").associateWith {
+    providers.environmentVariable(it).orNull
+}
+val hasProductionSigning = productionSigning.values.all { !it.isNullOrBlank() }
+val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+if (releaseRequested) {
+    require(!syntheticFixture && !hardeningFixture) { "Fixture APKs cannot be production releases." }
+    require(hasProductionSigning) { "Production signing configuration is required. Debug signing is not a release fallback." }
+    require(file(productionSigning.getValue("NULL_SIGNING_STORE_FILE")!!).isFile) { "Production signing store is unavailable." }
+}
+
 android {
     namespace = "dev.shellghost.null_vault"
     compileSdk = flutter.compileSdkVersion
@@ -45,11 +57,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasProductionSigning) {
+            create("nullProduction") {
+                storeFile = file(productionSigning.getValue("NULL_SIGNING_STORE_FILE")!!)
+                storePassword = productionSigning.getValue("NULL_SIGNING_STORE_PASSWORD")
+                keyAlias = productionSigning.getValue("NULL_SIGNING_KEY_ALIAS")
+                keyPassword = productionSigning.getValue("NULL_SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".release"
+            signingConfig = signingConfigs.findByName("nullProduction")
         }
     }
 }

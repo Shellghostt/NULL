@@ -2,9 +2,13 @@
 
 A personal password manager for Android, Windows, and Linux, being built one reviewed milestone at a time.
 
-**Current state: Milestone 2 development preview with an encrypted local vault. Use synthetic data only.**
+**Current state: Milestones 0–7 completed; release preparation is underway. Use synthetic data only until independent review and release acceptance pass.**
 
-The app supports local setup, encrypted item storage, folders, tags, favourites, search, and automatic locking. Phone screens use the approved pastel widget home; desktop uses three panes. Backups, cloud sync, biometrics, and autofill are later milestones. The Rust Worker still exposes only the synthetic foundation health check.
+The app supports encrypted local storage, folders, tags, favourites, search, locking, encrypted backups, CSV import, generation and TOTP. Optional sync uses a bounded Rust Worker/D1 service and memory-only sessions. Android supports per-use biometric unlock and authenticated autofill with explicit app/website approvals. Phone screens use the approved pastel widget home; desktop uses three panes.
+
+- [Backup and upgrade procedures](docs/backup-and-upgrades.md)
+- [Android integration](docs/android-v1.md)
+- [Release preparation and blockers](docs/release.md)
 
 - [Build plan](docs/plan.md)
 - [Setup and preview commands](docs/setup.md)

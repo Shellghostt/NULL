@@ -110,11 +110,20 @@ jobs:
             node scripts/package-preview.mjs linux app/build/linux/x64/release/bundle app/build/package-preview/linux
           fi
       - name: Android SDK
+        # Production APK signing is deliberately not part of routine preview CI.
         if: matrix.platform == 'android'
         run: |
           printf 'y\n%.0s' {1..30} | sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
           command -v adb
           adb version
+      - name: Linux AppImage preview
+        if: matrix.platform == 'linux'
+        run: |
+          tool="$RUNNER_TEMP/appimagetool-1.9.1-x86_64.AppImage"
+          curl --fail --location --retry 3 --output "$tool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          version=$(node -p "require('fs').readFileSync('app/pubspec.yaml','utf8').match(/^version:\s*(\d+\.\d+\.\d+)\+/m)[1]")
+          bash scripts/build-appimage.sh app/build/linux/x64/release/bundle "$tool" app/build/appimage-preview "$version"
+          bash scripts/check-appimage-launch.sh "app/build/appimage-preview/NULL-$version-linux-x86_64-preview.AppImage"
       - name: Android AVD (manual validation)
         if: matrix.platform == 'android' && inputs.android_emulator == true
         run: |
@@ -204,6 +213,8 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           path: |
+            app/build/appimage-preview/*.AppImage
+            app/build/appimage-preview/SHA256SUMS
             app/build/package-preview/
             app/build/windows/x64/runner/Release/
             app/build/linux/x64/release/bundle/
