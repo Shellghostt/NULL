@@ -1,6 +1,6 @@
 # Using NULL
 
-NULL 0.7.0 is a development preview for synthetic data. Independent review and final acceptance remain pending; see [release status](release.md).
+This guide covers NULL 1.0.0. See [release verification and platform limits](release.md). Always use synthetic data for testing and keep independently verified encrypted backups.
 
 ## Setup and unlocking
 

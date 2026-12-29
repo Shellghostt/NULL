@@ -1,4 +1,4 @@
-# NULL threat model (development preview)
+# NULL threat model
 
 ## Assets, actors, and boundaries
 
@@ -38,6 +38,6 @@ Backups must restore independently after integrity/version validation. CSV impor
 
 Tests of library loading and a synthetic database establish native interoperability only. They do not assess cipher security, authenticate users, implement a secure vault, establish deployed Worker performance, or replace independent review.
 
-Use fake vault data until independent crypto/sync/autofill review is completed and backup restoration passes. Tooling's upstream lockfile warnings are tracked in toolchains.md. Protect the dependency/build/update supply chain and signing credentials before release.
+Use fake vault data for development and validation. The owner reports the launch human audit complete; its private report is not part of this repository. Tooling's upstream lockfile warnings are tracked in toolchains.md. Protect the dependency/build/update supply chain and signing credentials before release.
 
 GitHub hosts the source; current commit/PR checks are the authoritative hosted result. The deployed Worker/D1 foundation smoke check passed on 2026-12-23; temporary synthetic resources were removed. This does not establish production capacity or independent security acceptance. Local WSL Ubuntu 26.04 checks supplement Ubuntu 24.04 CI. New validation evidence stays local until consolidated release documentation is accepted.

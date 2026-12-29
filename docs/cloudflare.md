@@ -1,8 +1,8 @@
 # Connect NULL to Cloudflare Free
 
-This guide deploys NULL's existing single-owner sync service to **your own Cloudflare Workers Free and D1 Free account**. Local vault use does not require it. Use synthetic data until [release gates](release.md) pass. These are instructions, not a claim that a server is currently deployed for you.
+This guide deploys NULL's single-owner sync service to **your own Cloudflare Workers Free and D1 Free account**. Local vault use does not require it. Validate deployments with synthetic data and read the [release verification notes](release.md). These are instructions, not a claim that a server is currently deployed for you.
 
-[Short narrated walkthrough](media/null-cloudflare-quickstart.mp4) · [Transcript](media/cloudflare-walkthrough.md) · [User guide](user-guide.md)
+The README reserves space for the owner's upcoming video. This guide contains the complete written procedure. [User guide](user-guide.md)
 
 ## 1. Prepare tools and your account
 

@@ -67,11 +67,15 @@ try {
         throw 'APK signer does not match the intended local signing identity.'
     }
     "SHA256 $expectedSigner" | Set-Content (Join-Path $artifactDirectory 'SIGNING-CERTIFICATE.txt')
-    $artifact = Join-Path $artifactDirectory 'NULL-android-arm64-preview-release.apk'
+    $pubspec=[IO.File]::ReadAllText((Join-Path $projectRoot 'app\pubspec.yaml'))
+    $version=[regex]::Match($pubspec,'(?m)^version: ([0-9]+\.[0-9]+\.[0-9]+)\+').Groups[1].Value
+    if (!$version) { throw 'Missing application version.' }
+    $artifactName="NULL-$version-android-arm64.apk"
+    $artifact = Join-Path $artifactDirectory $artifactName
     Copy-Item -LiteralPath $apk -Destination $artifact -Force
     $digest = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
-    "$digest  NULL-android-arm64-preview-release.apk" | Set-Content (Join-Path $artifactDirectory 'SHA256SUMS')
-    Write-Output 'Signed preview APK verified and saved locally. Release acceptance/publication remains pending.'
+    "$digest  $artifactName" | Set-Content (Join-Path $artifactDirectory 'SHA256SUMS')
+    Write-Output 'Signed APK verified against the public identity pin and saved locally.'
 } finally {
     foreach ($signingName in $signingNames) {
         [Environment]::SetEnvironmentVariable($signingName, $previousSigning[$signingName], 'Process')

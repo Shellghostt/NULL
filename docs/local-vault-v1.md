@@ -10,7 +10,7 @@ An optimistic database generation is compared-and-incremented in the same write 
 
 Prepare a new vault through the existing crypto API, confirm recovery material, then initialize the database with its encrypted header. Do not overwrite an existing header. Unlock derives off the UI isolate and authenticates all live records before publishing a session. Lock invalidates pending unlock attempts, disposes native keys, and clears the session cache. An encrypted write already committing during a lock may finish durably, but must never republish plaintext into the locked session. Close waits for writes and closes SQLite. Wrong credentials, malformed records, and database failures use generic errors.
 
-Interface behavior follows the current approved phone/desktop designs. The application layer must implement inactivity/background/OS locking, cancel late unlock results, block Android screenshots before accepting secrets, and clear detail/search state on lock. Biometrics, backup/import and sync follow their respective contracts. Use synthetic data only until release review gates are met.
+Interface behavior follows the current approved phone/desktop designs. The application layer must implement inactivity/background/OS locking, cancel late unlock results, block Android screenshots before accepting secrets, and clear detail/search state on lock. Biometrics, backup/import and sync follow their respective contracts. Use synthetic data for development and validation.
 
 SQLite schema 2 extends the local store; the existing encrypted header/records and
 outbox are retained. See [sync-v1.md](sync-v1.md) for the durable operation,

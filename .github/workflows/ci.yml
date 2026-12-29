@@ -98,6 +98,19 @@ jobs:
         if: matrix.platform != 'android'
         working-directory: app
         run: flutter build '${{ matrix.platform }}' --release
+      - name: Windows installer and encrypted vault preservation
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $pin=Get-Content packaging/toolchain.json -Raw | ConvertFrom-Json
+          $setup=Join-Path $env:RUNNER_TEMP 'inno-setup.exe'
+          Invoke-WebRequest -Uri $pin.innoSetup.url -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pin.innoSetup.sha256) { throw 'Compiler installer hash mismatch.' }
+          $tool=Join-Path $env:RUNNER_TEMP 'inno-setup'
+          $process=Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$tool+'"')) -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Approved compiler setup failed.' }
+          ./scripts/test-windows-installer.ps1 -Compiler (Join-Path $tool 'ISCC.exe')
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -123,7 +136,7 @@ jobs:
           curl --fail --location --retry 3 --output "$tool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
           version=$(node -p "require('fs').readFileSync('app/pubspec.yaml','utf8').match(/^version:\s*(\d+\.\d+\.\d+)\+/m)[1]")
           bash scripts/build-appimage.sh app/build/linux/x64/release/bundle "$tool" app/build/appimage-preview "$version"
-          bash scripts/check-appimage-launch.sh "app/build/appimage-preview/NULL-$version-linux-x86_64-preview.AppImage"
+          bash scripts/check-appimage-launch.sh "app/build/appimage-preview/NULL-$version-linux-x86_64.AppImage"
       - name: Android AVD (manual validation)
         if: matrix.platform == 'android' && inputs.android_emulator == true
         run: |

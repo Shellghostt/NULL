@@ -90,7 +90,7 @@ The current source includes branding and preview packaging. Final public-release
 
 ## Current development preview
 
-Run `flutter run -d windows` from app, or install the normal arm64 debug APK in place on the authorized phone. The hardening preview is 0.7.0+7. Preserve app data; do not uninstall or clear storage to update. Phone integration and performance tests use distinct `.m6test` and `.m7test` application IDs. Never run Flutter drive against the normal package.
+Run `flutter run -d windows` from app, or install the normal arm64 debug APK in place on the authorized phone. The launch application is 1.0.0+8. Preserve app data; do not uninstall or clear storage to update. Phone integration and performance tests use distinct `.m6test` and `.m7test` application IDs. Never run Flutter drive against the normal package.
 
 Create a synthetic master password (at least 15 characters), save the generated recovery key outside the app, acknowledge it, then unlock. This preview stores encrypted items locally. Use the phone widgets or desktop sidebar to browse; use New item for logins, notes, API/SSH text and folders. Editing supports tags and favourites. Search stays in unlocked memory. Ctrl+K searches, Ctrl+N creates an item, and Ctrl+L locks on desktop.
 

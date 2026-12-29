@@ -1,16 +1,16 @@
-# Assemble explicit preview assets only; never upload keys, vaults or local logs.
+# Assemble explicit release assets only; never upload keys, vaults or local logs.
 param()
 $ErrorActionPreference = 'Stop'
 $root=Split-Path $PSScriptRoot -Parent
-$manifest=Get-Content (Join-Path $root 'packaging\preview.json') -Raw | ConvertFrom-Json
+$manifest=Get-Content (Join-Path $root 'packaging\release.json') -Raw | ConvertFrom-Json
 $pubspec=[IO.File]::ReadAllText((Join-Path $root 'app\pubspec.yaml'))
 if ($pubspec -notmatch ('(?m)^version: '+[regex]::Escape($manifest.appVersion+'+'+$manifest.buildNumber)+'\s*$')) { throw 'Package manifest and app version differ.' }
 $output=Join-Path $root ('.local\downloads\'+$manifest.version)
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $sources=@{
-    android=Join-Path $root '.local\android-release\NULL-android-arm64-preview-release.apk'
-    windows=Join-Path $root ('.local\public-preview-windows\NULL-'+$manifest.appVersion+'-windows-x64-preview-setup.exe')
-    linux=Join-Path $root ('.local\appimage\NULL-'+$manifest.appVersion+'-linux-x86_64-preview.AppImage')
+    android=Join-Path $root ('.local\android-release\NULL-'+$manifest.appVersion+'-android-arm64.apk')
+    windows=Join-Path $root ('.local\windows-installer\NULL-'+$manifest.appVersion+'-windows-x64-setup.exe')
+    linux=Join-Path $root ('.local\appimage\NULL-'+$manifest.appVersion+'-linux-x86_64.AppImage')
 }
 $checksums=@()
 foreach ($platform in @('android','windows','linux')) {
@@ -35,4 +35,4 @@ Copy-Item -LiteralPath (Join-Path $root ('.local\redistribution-sources\'+$sourc
 $sourceHash=(Get-FileHash -LiteralPath (Join-Path $output $sourceArchive) -Algorithm SHA256).Hash.ToLowerInvariant()
 $checksums+="$sourceHash  $sourceArchive"
 [IO.File]::WriteAllLines((Join-Path $output 'SHA256SUMS'),$checksums,[Text.UTF8Encoding]::new($false))
-Write-Output "Versioned preview packages and checksums prepared: $output"
+Write-Output "Versioned release packages and checksums prepared: $output"
