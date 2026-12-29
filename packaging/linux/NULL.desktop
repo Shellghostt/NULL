@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NULL
+Comment=Offline encrypted vault
+Exec=null_vault
+Icon=null
+Terminal=false
+Categories=Utility;Security;

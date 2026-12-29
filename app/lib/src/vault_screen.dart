@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:null_core/null_core.dart';
 
 import '../design/vault_theme.dart';
+import '../design/null_brand.dart';
 import 'item_editor.dart';
 import 'secure_clipboard.dart';
 import 'vault_controller.dart';
@@ -786,7 +787,7 @@ class VaultScreenState extends State<VaultScreen> {
               padding: EdgeInsets.fromLTRB(20, 24, 20, 4),
               child: Row(
                 children: [
-                  Icon(Icons.lock_outline, size: 26),
+                  NullBrandIcon(size: 26),
                   SizedBox(width: 12),
                   Text(
                     'NULL',
@@ -1097,6 +1098,8 @@ class VaultScreenState extends State<VaultScreen> {
                         ),
                         icon: const Icon(Icons.arrow_back),
                       ),
+                    const NullBrandIcon(size: 24),
+                    const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
                         'NULL',

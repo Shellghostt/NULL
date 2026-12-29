@@ -1,5 +1,5 @@
 # NULL application
 
-Milestone 0 foundation preview. Password storage is unavailable.
+Flutter application for NULL's encrypted local vault, data tools, optional cloud sync and Android integration. Current packages remain synthetic-data previews.
 
-See [setup and checks](../docs/setup.md) and the [build plan](../docs/plan.md).
+See [setup and checks](../docs/setup.md) and the [build plan](../docs/architecture.md).

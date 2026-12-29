@@ -1,6 +1,6 @@
 # Preview setup, backups and upgrades
 
-NULL remains a development preview. Use synthetic vault data until independent security review and release validation are complete. Installable production packages and signing belong to the release milestone.
+NULL remains a development preview. Use synthetic vault data until independent security review and release validation are complete. Versioned packages remain previews until release acceptance passes.
 
 ## Setup and daily use
 

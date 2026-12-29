@@ -14,7 +14,7 @@ An unexported authentication Activity opens a separately locked vault session. A
 
 ## Synthetic phone validation
 
-Do not run `flutter drive` against `dev.shellghost.null_vault`. Flutter's driver cleanup can uninstall its target and erase the app's local data. On the configured Windows development machine, use `scripts/test-android-m6.ps1 -Device <serial>`; it builds and verifies the isolated APK before running. Equivalent manual steps must use only the separate test package and keep it installed after the run:
+Do not run `flutter drive` against `dev.shellghost.null_vault`. Flutter's driver cleanup can uninstall its target and erase the app's local data. On the configured Windows development machine, use `scripts/test-android-integration.ps1 -Device <serial>`; it builds and verifies the isolated APK before running. Equivalent manual steps must use only the separate test package and keep it installed after the run:
 
 ```powershell
 # From app/, after sourcing scripts/dev-env.ps1

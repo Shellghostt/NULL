@@ -29,13 +29,13 @@ flutter build windows --release
 flutter build apk --debug --target-platform android-arm64
 ```
 
-The Windows release bundle is under app/build/windows/x64/runner/Release; keep its DLLs and data directory beside null_vault.exe. The Android preview is app/build/app/outputs/flutter-apk/app-debug.apk; install only as a development preview on a test Android 10+ device. It is debug-signed. There is no release signing setup.
+The Windows release bundle is under app/build/windows/x64/runner/Release; keep its DLLs and data directory beside null_vault.exe. The routine Android preview is app/build/app/outputs/flutter-apk/app-debug.apk and is debug-signed. The separate signed preview uses `dev.shellghost.null_vault.release`; the local helper verifies its public signing pin. See [release/signing procedures](release.md). Both remain synthetic-data previews.
 
 Do not run simultaneous Flutter builds for different platforms in the same checkout: native-asset builds share generated files. Use separate checkouts in CI or run platform builds sequentially locally.
 
 ## Core
 
-packages/core is plain Dart with FFI dependencies, not Flutter. The committed generated Drift file can be regenerated with `dart run build_runner build`. Pin dependencies using the committed lockfile; do not override test_api. Milestone 0's database stores a public marker only and must never be reused as an unencrypted vault.
+packages/core is plain Dart with FFI dependencies, not Flutter. The committed generated Drift file can be regenerated with `dart run build_runner build`. Pin dependencies using the committed lockfile; do not override test_api. The foundation probe database stores a public marker only and must never be reused as an unencrypted vault.
 
 ## Local Worker and D1
 
@@ -59,11 +59,13 @@ Visit http://127.0.0.1:8787/health. Expected response after local migrations:
 
 Tests create isolated temporary D1 state and start loopback-only Workers. They cover authentication, sync, atomicity, admission/storage bounds and migrated storage. See [the server contract](../server/README.md). The checked-in configuration does not identify a production database.
 
-wrangler.jsonc intentionally contains an all-zero synthetic database ID and disables workers.dev, preview URLs, and observability. Do not deploy it as-is. No real tokens belong in .dev.vars, fixtures, logs, or commits. If later cloud access is authorized, use the provider's external credential storage and a separate development database/configuration.
+wrangler.jsonc intentionally contains an all-zero synthetic database ID and disables workers.dev, preview URLs, and observability. Do not deploy it as-is. No real tokens belong in .dev.vars, fixtures, logs, or commits. Follow [Cloudflare Free setup](cloudflare.md) for a separate ignored deployment configuration and private owner enrollment.
 
 ## Linux and CI
 
 CI targets Ubuntu 24.04 x64 and Windows 2022 runners, plus Android 10+ output compiled with API 36. Install clang, CMake, Ninja, pkg-config, GTK 3 development headers, and Xvfb on Linux. Use Flutter 3.50.4 and the repository Rust/Node pins.
+
+For an AppImage preview on a graphical Linux desktop, keep GTK 3 and the normal Flutter desktop runtime libraries available. If your system lacks FUSE support, extract the reviewed AppImage into a fresh directory with `./NULL-<version>-linux-x86_64-preview.AppImage --appimage-extract`, then run `./squashfs-root/AppRun` there. Keep all extracted `lib/` and `data/` files together; this avoids mounting but does not remove native-library requirements.
 
 Per user preference, routine PR CI builds Android and runtime tests use the authorized phone. Android 10 emulator validation is deferred. The workflow's manual `android_emulator` input enables the retained emulator checks when requested later; a green routine Android job establishes build/core/app checks, not emulator runtime acceptance.
 
@@ -82,9 +84,9 @@ It requires the Linux Flutter SDK and Linux native packages installed during set
 
 ## External acceptance gates
 
-Private source is hosted at https://github.com/Shellghostt/NULL. Each milestone uses its own branch and PR against main; merging requires explicit user approval. CI runs on PRs and main, with manual dispatch available. Treat the current PR's checks as the authoritative hosted result, not the existence of a workflow file.
+Source is hosted at https://github.com/Shellghostt/NULL under the root MIT license. Changes use PRs against main; merging requires owner approval. CI runs on PRs and main, with manual dispatch available. Treat the current commit's checks as authoritative, not the existence of a workflow file.
 
-Milestones 0–6 were merged by the owner. Hardening work uses its own milestone branch and PR. Never merge without explicit approval. Android emulator execution remains deferred.
+The current source includes branding and preview packaging. Final public-release gates remain separate from merging source. Android emulator execution remains deferred.
 
 ## Current development preview
 
@@ -96,4 +98,4 @@ Settings switches light/dark mode. Five minutes of inactivity or Android backgro
 
 Core tests are `dart test --reporter expanded` in packages/core. App tests are `flutter test --reporter expanded`. Desktop native checks use `flutter test integration_test -d windows` or `xvfb-run -a flutter test integration_test -d linux`. Phone integration requires an isolated application ID and `--keep-app-running`; follow [the Android procedure](android-v1.md). Flutter drive can uninstall its target during cleanup, including its data. Never target the normal phone installation with that command.
 
-Run `scripts/test-android-m7.ps1 -Device <serial>` for the isolated 1,000-item profile benchmark. It verifies the APK package ID and writes aggregate frame/interaction metrics only to `.local/m7-phone-performance.json`. It does not change the selected autofill provider. Profile on physical hardware rather than using debug/emulator timings; see [Flutter's performance guidance](https://docs.flutter.dev/perf/ui-performance).
+Run `scripts/test-android-performance.ps1 -Device <serial>` for the isolated 1,000-item profile benchmark. It verifies the APK package ID and writes aggregate frame/interaction metrics only to `.local/android-performance.json`. It does not change the selected autofill provider. Profile on physical hardware rather than using debug/emulator timings; see [Flutter's performance guidance](https://docs.flutter.dev/perf/ui-performance).
