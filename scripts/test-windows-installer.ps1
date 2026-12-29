@@ -46,7 +46,11 @@ for ($iteration = 0; $iteration -lt 2; $iteration++) {
     $setupArguments = @('/SP-','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCLOSEAPPLICATIONS','/NORESTARTAPPLICATIONS','/NOICONS',
         ('/DIR="{0}"' -f $target), ('/GROUP=NULL-installer-test-' + $testId), ('/LOG="{0}"' -f (Join-Path $ownedRoot "install-$iteration.log")))
     $process = Start-Process -FilePath $setup -ArgumentList $setupArguments -WindowStyle Hidden -Wait -PassThru
-    if ($process.ExitCode -ne 0) { throw 'Scoped fixture installation failed.' }
+    if ($process.ExitCode -ne 0) {
+        Write-Output ('Installer exit code: '+$process.ExitCode+'; OS build: '+[Environment]::OSVersion.Version.Build)
+        Get-Content -LiteralPath (Join-Path $ownedRoot "install-$iteration.log") -Tail 8
+        throw 'Scoped fixture installation failed.'
+    }
     if ([IO.File]::ReadAllText((Join-Path $target 'installer-payload-probe.txt')) -ne $marker) { throw 'Installed/updated payload mismatch.' }
     $retained = Join-Path $target 'user-created-retention-probe.txt'
     if ($iteration -eq 0) { [IO.File]::WriteAllText($retained, 'NULL public user-file retention probe') }

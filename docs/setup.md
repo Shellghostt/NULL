@@ -17,7 +17,7 @@ flutter pub get --enforce-lockfile
 flutter run -d windows
 ```
 
-The window shows NULL's local vault setup or unlock screen. Use synthetic data in this development preview. A storage/native failure shows a generic retry message. See [setup, backup and upgrade procedures](backup-and-upgrades.md).
+The window shows NULL's local vault setup or unlock screen. Use synthetic data for development and validation. A storage/native failure shows a generic retry message. See [setup, backup and upgrade procedures](backup-and-upgrades.md).
 
 Additional checks from app/:
 
@@ -29,7 +29,7 @@ flutter build windows --release
 flutter build apk --debug --target-platform android-arm64
 ```
 
-The Windows release bundle is under app/build/windows/x64/runner/Release; keep its DLLs and data directory beside null_vault.exe. The routine Android preview is app/build/app/outputs/flutter-apk/app-debug.apk and is debug-signed. The separate signed preview uses `dev.shellghost.null_vault.release`; the local helper verifies its public signing pin. See [release/signing procedures](release.md). Both remain synthetic-data previews.
+The Windows release bundle is under app/build/windows/x64/runner/Release; keep its DLLs and data directory beside null_vault.exe. The routine Android debug build is app/build/app/outputs/flutter-apk/app-debug.apk. The signed release uses `dev.shellghost.null_vault.release`; the local helper verifies its public signing pin. See [release/signing procedures](release.md).
 
 Do not run simultaneous Flutter builds for different platforms in the same checkout: native-asset builds share generated files. Use separate checkouts in CI or run platform builds sequentially locally.
 
@@ -88,13 +88,13 @@ Source is hosted at https://github.com/Shellghostt/NULL under the root MIT licen
 
 The current source includes branding and preview packaging. Final public-release gates remain separate from merging source. Android emulator execution remains deferred.
 
-## Current development preview
+## Current application
 
 Run `flutter run -d windows` from app, or install the normal arm64 debug APK in place on the authorized phone. The launch application is 1.0.0+8. Preserve app data; do not uninstall or clear storage to update. Phone integration and performance tests use distinct `.m6test` and `.m7test` application IDs. Never run Flutter drive against the normal package.
 
 Create a synthetic master password (at least 15 characters), save the generated recovery key outside the app, acknowledge it, then unlock. This preview stores encrypted items locally. Use the phone widgets or desktop sidebar to browse; use New item for logins, notes, API/SSH text and folders. Editing supports tags and favourites. Search stays in unlocked memory. Ctrl+K searches, Ctrl+N creates an item, and Ctrl+L locks on desktop.
 
-Settings switches light/dark mode. Five minutes of inactivity or Android backgrounding locks the vault. Where desktop session notifications are unavailable, Settings explains the manual-lock requirement. Android blocks capture before secret input. Encrypted backup/restore, optional memory-session sync and Android biometric/autofill integration are implemented. Use only synthetic data until independent review and release gates pass.
+Settings switches light/dark mode. Five minutes of inactivity or Android backgrounding locks the vault. Where desktop session notifications are unavailable, Settings explains the manual-lock requirement. Android blocks capture before secret input. Encrypted backup/restore, optional memory-session sync and Android biometric/autofill integration are implemented. Use synthetic data for validation and review the current release verification notes.
 
 Core tests are `dart test --reporter expanded` in packages/core. App tests are `flutter test --reporter expanded`. Desktop native checks use `flutter test integration_test -d windows` or `xvfb-run -a flutter test integration_test -d linux`. Phone integration requires an isolated application ID and `--keep-app-running`; follow [the Android procedure](android-v1.md). Flutter drive can uninstall its target during cleanup, including its data. Never target the normal phone installation with that command.
 

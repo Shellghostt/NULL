@@ -27,7 +27,8 @@ jobs:
       matrix:
         include:
           - platform: windows
-            runner: windows-2022
+            # Server 2025 has the kernel build required by the Windows 11 installer.
+            runner: windows-2025
           - platform: linux
             runner: ubuntu-24.04
           - platform: android
