@@ -22,6 +22,9 @@ cp -a "$bundle/." "$appdir/"
 cp "$repo/packaging/linux/AppRun" "$appdir/AppRun"
 cp "$repo/packaging/linux/NULL.desktop" "$appdir/NULL.desktop"
 cp "$repo/design/branding/null-app-icon.png" "$appdir/null.png"
+mkdir -p "$appdir/licenses"
+cp "$repo/LICENSE" "$appdir/licenses/NULL-LICENSE.txt"
+cp "$repo/packaging/licenses/"*.txt "$appdir/licenses/"
 chmod +x "$appdir/AppRun" "$appdir/null_vault" "$tool"
 # Derive the runtime from this exact verified AppImage. No latest-runtime fetch.
 offset=$("$tool" --appimage-offset)

@@ -11,7 +11,7 @@ NULL's [MIT license](LICENSE) covers original project code, not dependencies or 
 | Native sodium / SQLite | Retain resolved distribution notices and generated dependency notices. [libsodium license](https://github.com/jedisct1/libsodium/blob/master/LICENSE), [SQLite copyright](https://www.sqlite.org/copyright.html). |
 | Rust dependencies | Exact versions in [Cargo.lock](server/Cargo.lock); retain each resolved crate's applicable license files when distributing the server. |
 | Wrangler / JavaScript tooling | Resolved in [package-lock.json](server/package-lock.json); their licenses remain separate. |
-| Packaging tools | Pins in [toolchain.json](packaging/toolchain.json); Inno Setup and appimagetool retain upstream terms. |
+| Packaging tools/runtime | Pins in [toolchain.json](packaging/toolchain.json); retained texts in [packaging/licenses](packaging/licenses/APPIMAGE-RUNTIME-LICENSE.txt). The embedded AppImage runtime is `caf24f9`; preview assets include its source, libfuse 3.15.0 and squashfuse 0.5.2 inputs/build instructions. Inno Setup retains its original notices. |
 
 The approved logo concept was image-generated; native geometry is in [branding](design/branding/README.md). No exclusivity/trademark clearance is claimed. Platform names identify their respective owners.
 

@@ -30,5 +30,9 @@ foreach ($filename in @('LICENSE.txt','DEPENDENCY-NOTICES.txt','ANDROID-SIGNING-
     $hash=(Get-FileHash -LiteralPath (Join-Path $output $filename) -Algorithm SHA256).Hash.ToLowerInvariant()
     $checksums+="$hash  $filename"
 }
+$sourceArchive='NULL-'+$manifest.version+'-appimage-runtime-sources.zip'
+Copy-Item -LiteralPath (Join-Path $root ('.local\redistribution-sources\'+$sourceArchive)) -Destination (Join-Path $output $sourceArchive) -Force
+$sourceHash=(Get-FileHash -LiteralPath (Join-Path $output $sourceArchive) -Algorithm SHA256).Hash.ToLowerInvariant()
+$checksums+="$sourceHash  $sourceArchive"
 [IO.File]::WriteAllLines((Join-Path $output 'SHA256SUMS'),$checksums,[Text.UTF8Encoding]::new($false))
 Write-Output "Versioned preview packages and checksums prepared: $output"
