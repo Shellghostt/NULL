@@ -18,20 +18,15 @@ Routine CI and generated self-review do not replace independent review. Missing 
 
 Release builds no longer fall back to the debug key. Supply `NULL_SIGNING_STORE_FILE`, `NULL_SIGNING_STORE_PASSWORD`, `NULL_SIGNING_KEY_ALIAS` and `NULL_SIGNING_KEY_PASSWORD` through a private local process or CI secret store. Never put values in command arguments, code, tests, logs, screenshots or chat. Do not run Gradle with environment dumps or secret-bearing debug output.
 
-No production keystore exists yet. Create and back up that identity outside the repository using an interactive trusted signing tool; do not generate a disposable key for production. The owner must retain the keystore and its separate recovery credentials for future updates. The production package ID is `dev.shellghost.null_vault.release`; the debug preview retains `dev.shellghost.null_vault`.
+The owner requested automated setup. A long-lived signing identity was created with Java keytool outside the repository at `D:\Developer\NULL\private\android-release\NULL-release.p12`. Its random password is protected with Windows DPAPI for the current account; directory permissions grant access only to that account and SYSTEM. A verified encrypted local copy is in `D:\Developer\NULL\private\android-release-backup`. No private values are committed or emitted. The public certificate pin is in `packaging/android-release.json`.
 
 After signing, use the installed Android `apksigner verify --verbose --print-certs` to verify the APK and compare its public certificate fingerprint to the intended identity. Publish only verified outputs and hashes. A new production certificate cannot update the existing debug-signed package in place. Do not uninstall the owner's preview to work around that mismatch; verify an encrypted backup and test the transition separately.
 
-To create the production identity, use a separate local terminal outside chat/tool capture. Source `scripts/dev-env.ps1`, create a private directory outside the repository, and run Java's interactive keytool, for example:
+`scripts/build-android-release.ps1` automatically unlocks that password under the owner's Windows account, disables the Gradle daemon/configuration cache, builds the APK, verifies its signature against the keystore and public certificate pin, and saves the APK/checksum under `.local/m8-android-release`. It restores the prior process environment afterward. Password strings exist temporarily in managed runtime/process memory; no complete memory-erasure guarantee is made. An interactive fallback is available for manually managed keystores, and must only be used in a private local terminal. The helper does not install or publish the APK.
 
-```powershell
-New-Item -ItemType Directory -Force D:\Developer\NULL\private
-keytool -genkeypair -storetype PKCS12 -keystore D:\Developer\NULL\private\NULL-release.p12 -alias null-release -keyalg RSA -keysize 3072 -validity 10000
-```
+Do not regenerate the identity: future updates require the same key. The initializer refuses to replace the pinned identity. Keep the private folders protected and out of source control. DPAPI is bound to this Windows account; the local duplicate is not a tested cross-machine/disaster-recovery backup. Establish and verify an independent recovery method before public release.
 
-Enter passwords only at its local masked prompts. Keep the resulting encrypted key store and a separately protected recovery copy of its password. Do not paste either into chat. The `.release` application installs alongside the preview; test backup restoration into its empty store without clearing the preview. For an existing sync account, follow the empty-device join procedure in [sync-v1.md](sync-v1.md).
-
-Then run `scripts/build-android-release.ps1` interactively in that same private terminal. It prompts for the PKCS12 password locally, passes it through process environment only, verifies the production package/signature, and saves an APK plus checksum under `.local/m8-android-release`. It restores the prior environment afterward. Password strings still exist temporarily in managed runtime/process memory; no complete memory-erasure guarantee is made. Do not invoke this helper through chat tools or paste its password prompt response into chat. The helper does not install or publish the APK.
+The `.release` application installs alongside the preview. The signed 0.7.0 app passed signature/pin verification and first-launch checks on the owner's Samsung phone, showing the empty setup screen with privacy protection available. The old app is labelled NULL preview and was updated in place without clearing its data. No production vault was seeded, copied or deleted for testing. Full backup/restore acceptance in the new namespace remains pending; follow [sync-v1.md](sync-v1.md) to join an existing sync account on an empty installation.
 
 ## Windows and Linux
 

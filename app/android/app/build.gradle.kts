@@ -68,6 +68,11 @@ android {
         }
     }
     buildTypes {
+        getByName("debug") {
+            if (!syntheticFixture && !hardeningFixture) {
+                manifestPlaceholders["nullAppLabel"] = "NULL preview"
+            }
+        }
         release {
             applicationIdSuffix = ".release"
             signingConfig = signingConfigs.findByName("nullProduction")

@@ -11,3 +11,5 @@ The user approved the desktop Console layout and then supplied a phone reference
 Approved visual references: [phone dark](../design/milestone-2/previews/phone-dark.png), [phone light](../design/milestone-2/previews/phone-light.png), [desktop dark](../design/milestone-2/previews/desktop-dark.png), [desktop light](../design/milestone-2/previews/desktop-light.png). Browser checks cover 320–1920px, contrast, fonts, keyboard/search/reveal/lock, and reduced motion. Hallmark static lint has no Floor failures; its Puppeteer render tier is unavailable, so browser verification uses the already installed Playwright/Chrome tooling instead.
 
 The [actual Flutter screenshots](../design/milestone-2/README.md) are included in the milestone PR for owner review. They contain synthetic data and are widget-test renders; Android native capture protection stays enabled.
+
+The owner approved the [NULL identity](../design/branding/README.md) during release preparation: a slashed-zero symbol with graphite/off-white lettering and a muted-blue application icon. It replaces stock launcher imagery across platforms. Standard UI layout and bundled fonts remain as above.

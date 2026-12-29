@@ -21,7 +21,7 @@ toolwork=$(mktemp -d "$output/tool.XXXXXX")
 cp -a "$bundle/." "$appdir/"
 cp "$repo/packaging/linux/AppRun" "$appdir/AppRun"
 cp "$repo/packaging/linux/NULL.desktop" "$appdir/NULL.desktop"
-cp "$repo/app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" "$appdir/null.png"
+cp "$repo/design/branding/null-app-icon.png" "$appdir/null.png"
 chmod +x "$appdir/AppRun" "$appdir/null_vault" "$tool"
 # Derive the runtime from this exact verified AppImage. No latest-runtime fetch.
 offset=$("$tool" --appimage-offset)

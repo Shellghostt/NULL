@@ -1,7 +1,9 @@
-# Run interactively in your own terminal, never through chat/tool capture.
+# Uses an owner-protected local password file, or a private interactive prompt.
 param(
-    [string]$KeyStorePath = 'D:\Developer\NULL\private\NULL-release.p12',
-    [string]$KeyAlias = 'null-release'
+    [string]$KeyStorePath = 'D:\Developer\NULL\private\android-release\NULL-release.p12',
+    [string]$KeyAlias = 'null-release',
+    [string]$ProtectedPasswordFile,
+    [switch]$VerifyExistingApk
 )
 $ErrorActionPreference = 'Stop'
 if (!(Test-Path -LiteralPath $KeyStorePath -PathType Leaf)) {
@@ -14,7 +16,21 @@ $previousSigning = @{}
 foreach ($signingName in $signingNames) {
     $previousSigning[$signingName] = [Environment]::GetEnvironmentVariable($signingName, 'Process')
 }
-$secret = Read-Host 'Keystore password (local masked input only; PKCS12 key password must match)' -AsSecureString
+if (!$ProtectedPasswordFile) {
+    $candidate = Join-Path (Split-Path $KeyStorePath -Parent) 'signing-password.dpapi'
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $ProtectedPasswordFile = $candidate }
+}
+if ($ProtectedPasswordFile) {
+    Add-Type -AssemblyName System.Security.Cryptography.ProtectedData
+    $plainBytes = [Security.Cryptography.ProtectedData]::Unprotect(
+        [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $ProtectedPasswordFile).ProviderPath),
+        [Text.Encoding]::UTF8.GetBytes('NULL.release.signing.v1'),
+        [Security.Cryptography.DataProtectionScope]::CurrentUser)
+    try { $secret = ConvertTo-SecureString ([Text.Encoding]::UTF8.GetString($plainBytes)) -AsPlainText -Force }
+    finally { [Array]::Clear($plainBytes) }
+} else {
+    $secret = Read-Host 'Keystore password (local masked input only; PKCS12 key password must match)' -AsSecureString
+}
 $secretPointer = [IntPtr]::Zero
 Push-Location (Join-Path $projectRoot 'app')
 try {
@@ -24,8 +40,10 @@ try {
     $env:NULL_SIGNING_KEY_ALIAS = $KeyAlias
     $env:NULL_SIGNING_KEY_PASSWORD = $env:NULL_SIGNING_STORE_PASSWORD
     # Never use verbose environment dumps, Gradle debug output or build scans.
-    flutter build apk --release --target-platform android-arm64 --no-android-gradle-daemon
-    if ($LASTEXITCODE -ne 0) { throw 'Android release build failed.' }
+    if (!$VerifyExistingApk) {
+        flutter build apk --release --target-platform android-arm64 --no-android-gradle-daemon
+        if ($LASTEXITCODE -ne 0) { throw 'Android release build failed.' }
+    }
     $apk = 'build/app/outputs/flutter-apk/app-release.apk'
     $aapt = Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\aapt.exe'
     $metadata = & $aapt dump badging $apk
@@ -33,10 +51,22 @@ try {
         throw 'Unexpected production APK identity; do not distribute it.'
     }
     $apksigner = Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\apksigner.bat'
-    & $apksigner verify --verbose --print-certs $apk
+    $signatureDetails = & $apksigner verify --verbose --print-certs $apk
     if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed.' }
     $artifactDirectory = Join-Path $projectRoot '.local\m8-android-release'
     New-Item -ItemType Directory -Force -Path $artifactDirectory | Out-Null
+    $publicCertificate = Join-Path $artifactDirectory ("signing-certificate-$([Guid]::NewGuid().ToString('N')).cer")
+    & keytool -exportcert -storetype PKCS12 -keystore $env:NULL_SIGNING_STORE_FILE -alias $KeyAlias -storepass:env NULL_SIGNING_STORE_PASSWORD -file $publicCertificate *> $null
+    if ($LASTEXITCODE -ne 0) { throw 'Public signing certificate export failed.' }
+    $expectedSigner = (Get-FileHash -LiteralPath $publicCertificate -Algorithm SHA256).Hash.ToLowerInvariant()
+    $releaseIdentity = Get-Content -LiteralPath (Join-Path $projectRoot 'packaging\android-release.json') -Raw | ConvertFrom-Json
+    if ($expectedSigner -ne $releaseIdentity.certificateSha256 -or $KeyAlias -ne $releaseIdentity.keyAlias) {
+        throw 'Local signing identity differs from the reviewed public certificate pin.'
+    }
+    if (!($signatureDetails -match "^Signer #1 certificate SHA-256 digest:\s*$expectedSigner\s*$")) {
+        throw 'APK signer does not match the intended local signing identity.'
+    }
+    "SHA256 $expectedSigner" | Set-Content (Join-Path $artifactDirectory 'SIGNING-CERTIFICATE.txt')
     $artifact = Join-Path $artifactDirectory 'NULL-android-arm64-preview-release.apk'
     Copy-Item -LiteralPath $apk -Destination $artifact -Force
     $digest = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()

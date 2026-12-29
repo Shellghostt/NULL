@@ -26,6 +26,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\null_vault.exe
+SetupIconFile=..\..\app\windows\runner\resources\app_icon.ico
 CloseApplications=yes
 RestartApplications=no
 

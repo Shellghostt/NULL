@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/vault_theme.dart';
+import '../design/null_brand.dart';
 import 'secure_clipboard.dart';
 import 'secure_editing.dart';
 import 'vault_documents.dart';
@@ -98,11 +99,19 @@ class _AuthScreenState extends State<AuthScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               child: Row(
                 children: [
-                  const Text(
-                    'NULL',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+                  const NullBrandIcon(size: 32),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'NULL',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                  const Spacer(),
                   IconButton.outlined(
                     onPressed: widget.onTheme,
                     tooltip: 'Change colour theme',
