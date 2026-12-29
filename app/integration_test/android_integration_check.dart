@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/services.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:null_core/null_core.dart';
 import 'package:path/path.dart' as path;
@@ -125,8 +126,10 @@ void main() {
             try {
               final bytes = await bridge.unlock(created.header);
               bytes.fillRange(0, bytes.length, 0);
-            } catch (_) {
-              rejected = true;
+            } on PlatformException catch (error) {
+              rejected =
+                  error.code == 'device_invalidated' ||
+                  error.code.startsWith('device_invalidated_');
             }
             if (!rejected) {
               throw StateError('Enrollment change did not invalidate the key.');
