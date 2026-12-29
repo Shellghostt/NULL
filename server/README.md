@@ -1,7 +1,8 @@
 # NULL sync API v1
 
 This single-owner service stores encrypted v1 envelopes and authentication
-verifiers. Application sync and reconciliation belong to the next milestone.
+verifiers. Application sync and reconciliation are implemented; see
+[the user guide](../docs/user-guide.md) and [Cloudflare setup](../docs/cloudflare.md).
 Use synthetic data until independent security review is complete.
 
 From this directory, run `npm ci`, `npm run build`, `npm run db:local`, and

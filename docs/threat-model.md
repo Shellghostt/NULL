@@ -19,8 +19,8 @@ The device OS, application binary, native dependency distribution, and unlocked 
 - The separate foundation check persists only the literal `NULL public foundation probe` in a dedicated SQLite file. It closes and reopens that database before reporting readiness. This unencrypted probe is not a vault or a format to extend into one.
 - The Worker implements single-owner enrolment, derived-credential Basic authentication, expiring hashed Bearer sessions, device revocation, conditional encrypted mutations, immutable change history, retained tombstones, and credential/recovery replacement. SQL gates recheck authorization inside atomic D1 batches, including operation retries. Public health checks share the global admission budget. See [the server contract](../server/README.md) for wire formats, bounds and failure behavior. Request bodies, credentials and provider exceptions are never logged by application code; responses contain only the intended encrypted envelopes and necessary metadata.
 - Local development binds to loopback. Wrangler uses a synthetic database ID; no real database or deployment is configured. Observability is disabled.
-- The UI and native runners display NULL. Package/application identifiers are development placeholders pending release review.
-- Preview Android APKs use development signing. They must not be presented as production releases.
+- The UI and native runners display NULL. The signed Android preview uses the approved `dev.shellghost.null_vault.release` identity; routine debug and test packages stay separate.
+- Android signed previews use a locally protected pinned signing identity; routine CI APKs use development signing. Neither constitutes an accepted production release. See [release status](release.md).
 
 ## Required controls before later milestones
 
@@ -40,4 +40,4 @@ Tests of library loading and a synthetic database establish native interoperabil
 
 Use fake vault data until independent crypto/sync/autofill review is completed and backup restoration passes. Tooling's upstream lockfile warnings are tracked in milestone-0.md. Protect the dependency/build/update supply chain and signing credentials before release.
 
-The private GitHub repository exists. Current hosted results are recorded in PR #1, including the revised Android result driver. The deployed Worker/D1 foundation smoke check passed on 2026-12-23; temporary synthetic resources were removed. This does not establish sync capacity or security acceptance. Local WSL Ubuntu 26.04 checks supplement Ubuntu 24.04 CI. Record actual outcomes in milestone-0-results.md and the current milestone report.
+GitHub hosts the source; current commit/PR checks are the authoritative hosted result. The deployed Worker/D1 foundation smoke check passed on 2026-12-23; temporary synthetic resources were removed. This does not establish production capacity or independent security acceptance. Local WSL Ubuntu 26.04 checks supplement Ubuntu 24.04 CI. New validation evidence stays local until consolidated release documentation is accepted.

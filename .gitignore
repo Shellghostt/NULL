@@ -7,6 +7,7 @@ node_modules/
 target/
 .cache/
 .local/
+.local-cloudflare.jsonc
 coverage/
 *.log
 *.sqlite
@@ -29,4 +30,4 @@ key.properties
 *.p12
 *.pem
 local.properties
-# Track application and package lockfiles; this is a closed application monorepo.
+# Track application and package lockfiles for reproducible builds.
