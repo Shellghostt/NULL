@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "tag": "v1.0.0",
+  "appVersion": "1.0.0",
+  "buildNumber": 8,
+  "packages": {
+    "android": "NULL-1.0.0-android-arm64.apk",
+    "windows": "NULL-1.0.0-windows-x64-setup.exe",
+    "linux": "NULL-1.0.0-linux-x86_64.AppImage"
+  }
+}

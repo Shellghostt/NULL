@@ -1,6 +1,6 @@
 # NULL project rules
 
-Read docs/architecture.md, docs/toolchains.md and docs/threat-model.md before implementation. Keep changes focused and use PRs. The owner authorized public source, MIT licensing, current-file cleanup, versioned preview downloads and merging the release-preparation PR after checks. Retain Git history; remove merged branches so only main remains. Production release still requires its documented acceptance gates and explicit approval.
+Read docs/architecture.md, docs/toolchains.md and docs/threat-model.md before implementation. Keep changes focused and use PRs. The owner authorized public source, MIT licensing, current-file cleanup, versioned preview downloads and merging the release-preparation PR after checks. Retain Git history; remove merged branches so only main remains. The owner now authorizes the final 1.0.0 launch and reports the human audit complete. Finish technical validation, publish the normal release, merge its PR after checks and remove the release branch. Keep audit provenance owner-confirmed; do not invent an audit report.
 
 ## Environment and commands
 

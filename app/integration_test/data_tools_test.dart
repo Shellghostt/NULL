@@ -343,6 +343,30 @@ void main() {
           'synthetic-import-password',
         );
         destination.lock();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(() async {
+          await destination.shutdown();
+          restored = VaultController(
+            openVault: () =>
+                LocalVault.open(File('${directory.path}/restored.sqlite')),
+          );
+          await restored!.start();
+          await restored!.unlock(_bytes(_newMaster));
+        });
+        expect(restored!.isUnlocked, isTrue);
+        expect(restored!.items.length, 2);
+        expect(
+          restored!.items
+              .singleWhere((item) => item.title == 'Synthetic CSV item')
+              .fields['password'],
+          'synthetic-import-password',
+        );
+        expect(
+          restored!.items
+              .singleWhere((item) => item.title == 'Synthetic generated login')
+              .fields['totp'],
+          _seed,
+        );
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         documents.dispose();

@@ -31,7 +31,7 @@ offset=$("$tool" --appimage-offset)
 [[ "$offset" =~ ^[0-9]+$ ]] && [ "$offset" -gt 0 ] && [ "$offset" -lt "$(stat -c %s "$tool")" ]
 head -c "$offset" "$tool" > "$toolwork/runtime"
 (cd "$toolwork" && "$tool" --appimage-extract > /dev/null)
-artifact="$output/NULL-$version-linux-x86_64-preview.AppImage"
+artifact="$output/NULL-$version-linux-x86_64.AppImage"
 ARCH=x86_64 "$toolwork/squashfs-root/AppRun" --runtime-file "$toolwork/runtime" "$appdir" "$artifact"
 chmod +x "$artifact"
 verify=$(mktemp -d "$output/verify.XXXXXX")

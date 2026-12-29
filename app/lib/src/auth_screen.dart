@@ -427,7 +427,7 @@ class _AuthScreenState extends State<AuthScreen> {
             Padding(
               padding: const EdgeInsets.all(20),
               child: Text(
-                'Development preview. Use synthetic data only.',
+                'Encrypted on this device. Cloud sync is optional.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.muted, fontSize: 12),
               ),

@@ -15,6 +15,6 @@ Encryption uses the documented Argon2id and XChaCha20-Poly1305 library construct
 
 SQLite commits each encrypted local mutation with its outbox. Sync uses conditional writes, idempotent receipts, retained tombstones, stable pagination and bounded chunks. Conflicts preserve versions for explicit review. Quota/network failures retain local pending edits. Sync sessions are memory-only and clear on lock/exit.
 
-The server runs on Workers Free/D1 Free only. No paid fallback, custom primitives or custom authentication protocols are permitted. Recovery and credential replacement must preserve records and pending edits. Revocation cannot erase offline copies. Independent review remains required.
+The server runs on Workers Free/D1 Free only. No paid fallback, custom primitives or custom authentication protocols are permitted. Recovery and credential replacement must preserve records and pending edits. Revocation cannot erase offline copies. The owner confirmed the launch human audit complete; future security-sensitive changes still need review.
 
 Contracts: [cryptography](crypto-v1.md), [authentication](auth-v1.md), [storage](local-vault-v1.md), [sync](sync-v1.md), [Android integration](android-v1.md), [threat model](threat-model.md).

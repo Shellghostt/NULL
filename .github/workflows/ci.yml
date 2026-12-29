@@ -25,14 +25,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: windows
-            runner: windows-2022
-          - platform: linux
-            runner: ubuntu-24.04
-          - platform: android
-            runner: ubuntu-24.04
-    runs-on: ${{ matrix.runner }}
+        platform: ${{ fromJSON(inputs.android_emulator && '["android"]' || '["windows","linux","android"]') }}
+    runs-on: ${{ matrix.platform == 'windows' && 'windows-2025' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     defaults:
       run:
@@ -98,6 +92,19 @@ jobs:
         if: matrix.platform != 'android'
         working-directory: app
         run: flutter build '${{ matrix.platform }}' --release
+      - name: Windows installer and encrypted vault preservation
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $pin=Get-Content packaging/toolchain.json -Raw | ConvertFrom-Json
+          $setup=Join-Path $env:RUNNER_TEMP 'inno-setup.exe'
+          Invoke-WebRequest -Uri $pin.innoSetup.url -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pin.innoSetup.sha256) { throw 'Compiler installer hash mismatch.' }
+          $tool=Join-Path $env:RUNNER_TEMP 'inno-setup'
+          $process=Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$tool+'"')) -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Approved compiler setup failed.' }
+          ./scripts/test-windows-installer.ps1 -Compiler (Join-Path $tool 'ISCC.exe')
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -123,7 +130,7 @@ jobs:
           curl --fail --location --retry 3 --output "$tool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
           version=$(node -p "require('fs').readFileSync('app/pubspec.yaml','utf8').match(/^version:\s*(\d+\.\d+\.\d+)\+/m)[1]")
           bash scripts/build-appimage.sh app/build/linux/x64/release/bundle "$tool" app/build/appimage-preview "$version"
-          bash scripts/check-appimage-launch.sh "app/build/appimage-preview/NULL-$version-linux-x86_64-preview.AppImage"
+          bash scripts/check-appimage-launch.sh "app/build/appimage-preview/NULL-$version-linux-x86_64.AppImage"
       - name: Android AVD (manual validation)
         if: matrix.platform == 'android' && inputs.android_emulator == true
         run: |
@@ -167,36 +174,9 @@ jobs:
       - name: Android packaging rehearsal
         if: matrix.platform == 'android'
         run: node scripts/package-preview.mjs android app/build/app/outputs/flutter-apk/app-debug.apk app/build/package-preview/android
-      - name: Boot Android emulator
+      - name: Android 10 native runtime validation
         if: matrix.platform == 'android' && inputs.android_emulator == true
-        run: |
-          "$ANDROID_HOME/emulator/emulator" -avd null_ci -port 5554 -memory 1536 -cores 2 -no-window -no-audio -no-snapshot -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          emulator_pid=$!
-          for attempt in {1..120}; do
-            if ! kill -0 "$emulator_pid" 2>/dev/null; then
-              tail -n 80 "$RUNNER_TEMP/emulator.log"
-              exit 1
-            fi
-            if [ "$(timeout 10 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
-              adb -s emulator-5554 shell input keyevent 82
-              exit 0
-            fi
-            sleep 2
-          done
-          echo 'Android emulator did not boot' >&2
-          tail -n 80 "$RUNNER_TEMP/emulator.log"
-          exit 1
-      - name: Android native runtime smoke
-        if: matrix.platform == 'android' && inputs.android_emulator == true
-        working-directory: app
-        run: |
-          # Use the SDK driver result channel and reject an empty test response.
-          # pipefail preserves failures; only loopback debug URLs are redacted.
-          flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/foundation.apk" --driver=test_driver/foundation_driver.dart --target=integration_test/foundation_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
-          flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/crypto.apk" --driver=test_driver/crypto_driver.dart --target=integration_test/crypto_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
-          flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/local-vault.apk" --driver=test_driver/local_vault_driver.dart --target=integration_test/local_vault_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
-          flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/vault-ui.apk" --driver=test_driver/vault_ui_driver.dart --target=integration_test/vault_ui_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
-          flutter --quiet drive --use-application-binary "$RUNNER_TEMP/null-native/data-tools.apk" --driver=test_driver/data_tools_driver.dart --target=integration_test/data_tools_test.dart -d emulator-5554 2>&1 | sed -E 's#(https?|wss?)://(127\.0\.0\.1|localhost|\[::1\])[^[:space:]]*#[local debug endpoint]#g'
+        run: bash scripts/test-android-emulator-ci.sh
       - name: Android failure diagnostics
         if: failure() && matrix.platform == 'android'
         run: |
@@ -221,6 +201,7 @@ jobs:
             app/build/app/outputs/flutter-apk/app-debug.apk
 
   server:
+    if: github.event_name != 'workflow_dispatch' || !inputs.android_emulator
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:

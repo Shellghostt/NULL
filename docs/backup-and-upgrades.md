@@ -1,6 +1,6 @@
 # Preview setup, backups and upgrades
 
-NULL remains a development preview. Use synthetic vault data until independent security review and release validation are complete. Versioned packages remain previews until release acceptance passes.
+These procedures apply to NULL 1.0.0. Use synthetic data for validation and retain an independently verified encrypted backup before upgrading or moving a working vault.
 
 ## Setup and daily use
 

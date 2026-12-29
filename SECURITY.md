@@ -1,6 +1,6 @@
 # Security policy
 
-NULL 0.7.0 is a synthetic-data development preview. No stable version has completed independent crypto, sync and autofill review. See [release gates](docs/release.md).
+NULL 1.0.0 is the launch release. The owner confirmed completion of the human security audit; its report is not published in this repository. This is owner-provided acceptance, not a certification issued by the assistant or an automated scanner. See [release verification and limits](docs/release.md).
 
 Use [GitHub private vulnerability reporting](https://github.com/Shellghostt/NULL/security/advisories/new) when enabled. If unavailable, open an issue asking for a private contact channel **without describing the vulnerability**. No response-time commitment is currently offered.
 

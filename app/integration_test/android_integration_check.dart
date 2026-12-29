@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/services.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:null_core/null_core.dart';
 import 'package:path/path.dart' as path;
@@ -106,6 +106,34 @@ void main() {
           await cancelledOperation;
           if (!cancelled) {
             throw StateError('Cancellation did not reject the key operation.');
+          }
+          if (const bool.fromEnvironment('NULL_ENROLLMENT_CHANGE_TEST')) {
+            final confirmation = File(
+              path.join(directory.path, 'enrollment-change-confirmed'),
+            );
+            if (await confirmation.exists()) await confirmation.delete();
+            debugPrint('ANDROID_ENROLLMENT_CHANGE_READY');
+            final deadline = DateTime.now().add(const Duration(minutes: 8));
+            while (!await confirmation.exists()) {
+              if (DateTime.now().isAfter(deadline)) {
+                throw StateError('Enrollment change confirmation timed out.');
+              }
+              await Future<void>.delayed(const Duration(milliseconds: 500));
+            }
+            await confirmation.delete();
+            var rejected = false;
+            try {
+              final bytes = await bridge.unlock(created.header);
+              bytes.fillRange(0, bytes.length, 0);
+            } on PlatformException catch (error) {
+              rejected =
+                  error.code == 'device_invalidated' ||
+                  error.code.startsWith('device_invalidated_');
+            }
+            if (!rejected) {
+              throw StateError('Enrollment change did not invalidate the key.');
+            }
+            debugPrint('ANDROID_ENROLLMENT_INVALIDATION_PASSED');
           }
           await bridge.disable(created.header);
           var invalidated = false;
