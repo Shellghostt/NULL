@@ -16,6 +16,7 @@ AppVersion={#AppVersion}
 AppPublisher=Shellghostt
 DefaultDirName={localappdata}\Programs\NULL
 DefaultGroupName=NULL
+AllowNoIcons=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
