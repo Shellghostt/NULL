@@ -35,7 +35,7 @@ Do not run simultaneous Flutter builds for different platforms in the same check
 
 ## Core
 
-packages/core is plain Dart with FFI dependencies, not Flutter. The committed generated Drift file can be regenerated with `dart run build_runner build`. Pin dependencies using the committed lockfile; do not override test_api. Milestone 0's database stores a public marker only and must never be reused as an unencrypted vault.
+packages/core is plain Dart with FFI dependencies, not Flutter. The committed generated Drift file can be regenerated with `dart run build_runner build`. Pin dependencies using the committed lockfile; do not override test_api. The foundation probe database stores a public marker only and must never be reused as an unencrypted vault.
 
 ## Local Worker and D1
 
@@ -86,7 +86,7 @@ It requires the Linux Flutter SDK and Linux native packages installed during set
 
 Source is hosted at https://github.com/Shellghostt/NULL under the root MIT license. Changes use PRs against main; merging requires owner approval. CI runs on PRs and main, with manual dispatch available. Treat the current commit's checks as authoritative, not the existence of a workflow file.
 
-Milestones 0–7 were merged by the owner; M8 release preparation includes branding and preview packaging. Final public-release gates remain separate from merging source. Android emulator execution remains deferred.
+The current source includes branding and preview packaging. Final public-release gates remain separate from merging source. Android emulator execution remains deferred.
 
 ## Current development preview
 
@@ -98,4 +98,4 @@ Settings switches light/dark mode. Five minutes of inactivity or Android backgro
 
 Core tests are `dart test --reporter expanded` in packages/core. App tests are `flutter test --reporter expanded`. Desktop native checks use `flutter test integration_test -d windows` or `xvfb-run -a flutter test integration_test -d linux`. Phone integration requires an isolated application ID and `--keep-app-running`; follow [the Android procedure](android-v1.md). Flutter drive can uninstall its target during cleanup, including its data. Never target the normal phone installation with that command.
 
-Run `scripts/test-android-m7.ps1 -Device <serial>` for the isolated 1,000-item profile benchmark. It verifies the APK package ID and writes aggregate frame/interaction metrics only to `.local/m7-phone-performance.json`. It does not change the selected autofill provider. Profile on physical hardware rather than using debug/emulator timings; see [Flutter's performance guidance](https://docs.flutter.dev/perf/ui-performance).
+Run `scripts/test-android-performance.ps1 -Device <serial>` for the isolated 1,000-item profile benchmark. It verifies the APK package ID and writes aggregate frame/interaction metrics only to `.local/android-performance.json`. It does not change the selected autofill provider. Profile on physical hardware rather than using debug/emulator timings; see [Flutter's performance guidance](https://docs.flutter.dev/perf/ui-performance).

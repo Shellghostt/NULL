@@ -5,9 +5,9 @@ export PUB_CACHE=/mnt/d/Developer/NULL/cache/pub-linux
 export TMPDIR="${HOME}/.cache/null-foundation-tmp"
 export XDG_CACHE_HOME=/mnt/d/Developer/NULL/cache/linux
 export FLUTTER_SUPPRESS_ANALYTICS=true
-mkdir -p "$TMPDIR" /mnt/d/Developer/NULL/linux-m1-checkout
-tar -xf /mnt/d/Developer/NULL/linux-m1-source.tar -C /mnt/d/Developer/NULL/linux-m1-checkout
-cd /mnt/d/Developer/NULL/linux-m1-checkout/packages/core
+mkdir -p "$TMPDIR" /mnt/d/Developer/NULL/linux-crypto-checkout
+tar -xf /mnt/d/Developer/NULL/linux-crypto-source.tar -C /mnt/d/Developer/NULL/linux-crypto-checkout
+cd /mnt/d/Developer/NULL/linux-crypto-checkout/packages/core
 dart pub get --enforce-lockfile
 dart analyze
 dart test --reporter expanded

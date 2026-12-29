@@ -1,8 +1,8 @@
 # NULL identity
 
-The owner approved the slashed-zero symbol, graphite/white NULL wordmark and muted-blue app icon shown in [the concept board](proposals/null-approved-concept.png).
+The NULL identity uses a slashed-zero symbol, graphite/white wordmark and muted-blue app icon.
 
-The concept board was generated with the built-in image-generation tool. Its prompt is preserved in [prompt.txt](proposals/prompt.txt). Production geometry is implemented as native SVG/vector paths and rendered deterministically; it does not depend on resampling the concept board.
+The concept was image-generated; current geometry is implemented as native SVG/vector paths and rendered deterministically.
 
 - `null-app-icon.svg` / `.png`: muted-blue square application mark.
 - `null-mark.svg`: transparent graphite symbol.

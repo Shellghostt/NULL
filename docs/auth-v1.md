@@ -1,6 +1,6 @@
 # Authentication and recovery contract (v1)
 
-Design for Milestone 4; no server authentication is implemented in Milestone 1. Use established HTTP authentication, not a custom challenge-response construction. Endpoint schemas and server-library choices require review before implementation.
+The implemented server authentication contract uses bounded versioned endpoints. Use established HTTP authentication, not a custom challenge-response construction. Changes to endpoint schemas or server-library choices require review.
 
 ## Credentials and sessions
 

@@ -1,6 +1,6 @@
-# Milestone 1 crypto contract (v1)
+# Crypto contract (v1)
 
-Status: implementation contract reviewed against the project threat model; independent review remains a release gate. No new dependencies: sodium 4.1.5+3 supplies all primitives. This milestone adds a core API, not a usable password vault or sync account.
+Status: implementation contract reviewed against the project threat model; independent review remains a release gate. No new dependencies: sodium 4.1.5+3 supplies all primitives. This document defines the core crypto API; application storage and sync are specified separately.
 
 ## Formats
 
@@ -24,15 +24,15 @@ Generate a random 32-byte vault key and independent random 32-byte recovery key 
 
 Apply the same library HKDF extract/expand to the random recovery root, with distinct contexts `NULL/v1/recovery-wrap` and `NULL/v1/recovery-authentication`. Password and recovery wrapping keys independently encrypt the same vault key. Each encryption generates a fresh random nonce. Creation returns the native secure recovery root for later explicit export; callers must dispose it. Unlocked handles own a native secure vault key and must be disposed on lock. No key-export method exists on the unlocked handle. Intermediate derived keys are disposed in finally blocks. The API returns decrypted bytes owned by the caller, who must clear them. Native secure memory and best-effort clearing cannot guarantee erasure of Dart strings, VM/FFI copies, OS paging, crash dumps, or caller-retained buffers.
 
-Application integration must invalidate pending unlock attempts when lock/background state changes; dispose a late successful handle rather than presenting an unlocked screen. The core has no UI lifecycle authority. This is a Milestone 2 caller requirement.
+Application integration must invalidate pending unlock attempts when lock/background state changes; dispose a late successful handle rather than presenting an unlocked screen. The core has no UI lifecycle authority. This is an application caller requirement.
 
-Password changes require an unlocked handle and its current header, generate a new salt/password box, and preserve the vault key and recovery box. The handle rejects a different or stale header and becomes unusable if disposed during KDF work. Recovery opens the recovery box, then uses the same password-change operation. Neither operation writes storage in this milestone. Later storage must atomically persist the full replacement header and coordinate sync credential changes. Old headers/backups and offline devices remain decryptable with their old credentials; password rotation is not erasure or retroactive revocation. Rotate recovery material through a separately reviewed future lifecycle operation.
+Password changes require an unlocked handle and its current header, generate a new salt/password box, and preserve the vault key and recovery box. The handle rejects a different or stale header and becomes unusable if disposed during KDF work. Recovery opens the recovery box, then uses the same password-change operation. These core operations do not write storage; the storage layer must atomically persist the full replacement header and coordinate sync credential changes. Old headers/backups and offline devices remain decryptable with their old credentials; password rotation is not erasure or retroactive revocation. Rotate recovery material through a separately reviewed future lifecycle operation.
 
 ## Authentication and recovery boundary
 
-Local creation/unlock/recovery requires no account. Recovery implementation here restores only the local vault key; sync recovery is specified in [auth-v1.md](auth-v1.md) for Milestone 4. Never send the master password, wrapping key, vault key, or recovery root to the server. The server must not accept local ciphertext possession as account authentication.
+Local creation/unlock/recovery requires no account. Recovery implementation here restores only the local vault key; sync recovery is specified in [auth-v1.md](auth-v1.md) for server recovery. Never send the master password, wrapping key, vault key, or recovery root to the server. The server must not accept local ciphertext possession as account authentication.
 
-The selected mechanism is standard HTTP Basic over TLS for credential verification and opaque bearer device sessions thereafter; see the authentication contract. No endpoints or network calls exist in Milestone 1. Independent review of both contracts remains required before release; freeze bounded endpoint schemas before Milestone 4 implementation.
+The selected mechanism is standard HTTP Basic over TLS for credential verification and opaque bearer device sessions thereafter; see the authentication contract. The crypto adapter itself makes no network calls. Independent review of both contracts remains required before release; keep the implemented bounded endpoint schemas versioned.
 
 ## Functional references
 

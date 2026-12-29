@@ -5,7 +5,7 @@ $projectRoot = Split-Path $PSScriptRoot -Parent
 $aapt = Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\aapt.exe'
 if (!(Test-Path -LiteralPath $aapt)) { throw 'Pinned Android build-tools 36.0.0 are required.' }
 $priorOutput = $env:NULL_BENCHMARK_OUTPUT
-$env:NULL_BENCHMARK_OUTPUT = Join-Path $projectRoot '.local\m7-phone-performance.json'
+$env:NULL_BENCHMARK_OUTPUT = Join-Path $projectRoot '.local\android-performance.json'
 Push-Location (Join-Path $projectRoot 'app')
 try {
     flutter build apk --profile --target-platform android-arm64 --target integration_test/hardening_check.dart --dart-define=NULL_M7_FIXTURE=true

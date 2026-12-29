@@ -81,7 +81,7 @@ void main() {
       VaultController? restored;
       final documents = _SyntheticDocuments();
       await tester.runAsync(() async {
-        directory = await Directory.systemTemp.createTemp('null-m3-native-');
+        directory = await Directory.systemTemp.createTemp('null-data-tools-native-');
         source = VaultController(
           openVault: () =>
               LocalVault.open(File('${directory.path}/source.sqlite')),

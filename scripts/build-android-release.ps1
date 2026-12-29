@@ -53,7 +53,7 @@ try {
     $apksigner = Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\apksigner.bat'
     $signatureDetails = & $apksigner verify --verbose --print-certs $apk
     if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed.' }
-    $artifactDirectory = Join-Path $projectRoot '.local\m8-android-release'
+    $artifactDirectory = Join-Path $projectRoot '.local\android-release'
     New-Item -ItemType Directory -Force -Path $artifactDirectory | Out-Null
     $publicCertificate = Join-Path $artifactDirectory ("signing-certificate-$([Guid]::NewGuid().ToString('N')).cer")
     & keytool -exportcert -storetype PKCS12 -keystore $env:NULL_SIGNING_STORE_FILE -alias $KeyAlias -storepass:env NULL_SIGNING_STORE_PASSWORD -file $publicCertificate *> $null

@@ -22,9 +22,9 @@ The device OS, application binary, native dependency distribution, and unlocked 
 - The UI and native runners display NULL. The signed Android preview uses the approved `dev.shellghost.null_vault.release` identity; routine debug and test packages stay separate.
 - Android signed previews use a locally protected pinned signing identity; routine CI APKs use development signing. Neither constitutes an accepted production release. See [release status](release.md).
 
-## Required controls before later milestones
+## Required controls
 
-Milestone 1 contracts are in crypto-v1.md and [auth-v1.md](auth-v1.md). Server recovery endpoints restore account access separately from local vault-key recovery; the app recovery flow is described in sync-v1.md. Independent review is still required. Callers must clear input/plaintext buffers and dispose unlocked/recovery/authentication handles. KDF runs off the UI isolate with one in-flight request per core isolate, a fixed 64 MiB/3-operation profile, and bounded password length. No complete managed-memory erasure guarantee is made.
+Crypto/authentication contracts are in crypto-v1.md and [auth-v1.md](auth-v1.md). Server recovery endpoints restore account access separately from local vault-key recovery; the app recovery flow is described in sync-v1.md. Independent review is still required. Callers must clear input/plaintext buffers and dispose unlocked/recovery/authentication handles. KDF runs off the UI isolate with one in-flight request per core isolate, a fixed 64 MiB/3-operation profile, and bounded password length. No complete managed-memory erasure guarantee is made.
 
 The foundation probe remains a separate synthetic-only test database. Native vault integration tests use newly created temporary synthetic databases, then remove them. SQL statements and exception details are never logged by application code.
 
@@ -38,6 +38,6 @@ Backups must restore independently after integrity/version validation. CSV impor
 
 Tests of library loading and a synthetic database establish native interoperability only. They do not assess cipher security, authenticate users, implement a secure vault, establish deployed Worker performance, or replace independent review.
 
-Use fake vault data until independent crypto/sync/autofill review is completed and backup restoration passes. Tooling's upstream lockfile warnings are tracked in milestone-0.md. Protect the dependency/build/update supply chain and signing credentials before release.
+Use fake vault data until independent crypto/sync/autofill review is completed and backup restoration passes. Tooling's upstream lockfile warnings are tracked in toolchains.md. Protect the dependency/build/update supply chain and signing credentials before release.
 
 GitHub hosts the source; current commit/PR checks are the authoritative hosted result. The deployed Worker/D1 foundation smoke check passed on 2026-12-23; temporary synthetic resources were removed. This does not establish production capacity or independent security acceptance. Local WSL Ubuntu 26.04 checks supplement Ubuntu 24.04 CI. New validation evidence stays local until consolidated release documentation is accepted.

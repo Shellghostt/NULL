@@ -113,7 +113,7 @@ of 1,048,592 ciphertext bytes and use this bounded transport:
 
 Configuration discovery advertises `transport.mode: free-chunks-v1`, chunk,
 page, direct-record and complete-record limits. Small inline records remain
-compatible; the app sync milestone implements the large-record assembly flow.
+compatible; the app implements the large-record assembly flow.
 
 ## Bounds and failures
 
@@ -156,7 +156,7 @@ Migration `0003_free_transport.sql` rotates the server generation once and
 revokes old sessions/receipts to retire the former unbounded response format.
 It retains encrypted records/history, backfills immutable sequence references
 with an index, and requires reauthentication/reconciliation. The next app
-milestone must preserve the local outbox across this transition.
+client must preserve the local outbox across this transition.
 
 Migration `0004_initial_tombstones.sql` lets full reconciliation seed an absent
 record as a tombstone at base revision zero. Existing deleted identifiers still
