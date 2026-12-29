@@ -1,9 +1,8 @@
-# Offline narration and explanatory graphics. Uses existing Windows/VLC tools.
-param([string]$Vlc = 'C:\Program Files\VideoLAN\VLC\vlc.exe')
+# Offline narration and explanatory graphics. Uses existing Windows/Office tools.
+param()
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Speech
-Add-Type -Path (Join-Path $PSScriptRoot 'video-avi.cs')
 $root = Split-Path $PSScriptRoot -Parent
 $work = Join-Path $root ('.local\video-' + [Guid]::NewGuid().ToString('N'))
 $media = Join-Path $root 'docs\media'
@@ -34,8 +33,18 @@ for ($i=0; $i -lt $scenes.Count; $i++) {
         $speaker.SetOutputToWaveFile($wav,$format)
         $speaker.Speak([string]$scene.narration)
     } finally { $speaker.Dispose() }
-    $pcm=[NullWalkthroughAvi]::WaveData($wav)
-    $duration=[int][Math]::Ceiling($pcm.Length/44100.0)+2
+    # Generated PCM WAV uses 22050 Hz, 16-bit mono; locate its data chunk.
+    $reader=[IO.BinaryReader]::new([IO.File]::OpenRead($wav))
+    try {
+        $reader.BaseStream.Position=12; $sampleBytes=0
+        while ($reader.BaseStream.Position+8 -le $reader.BaseStream.Length) {
+            $id=[Text.Encoding]::ASCII.GetString($reader.ReadBytes(4)); $size=$reader.ReadInt32()
+            if ($id -eq 'data') { $sampleBytes=$size; break }
+            $reader.BaseStream.Position += $size+($size%2)
+        }
+        if (!$sampleBytes) { throw 'No generated narration samples.' }
+    } finally { $reader.Dispose() }
+    $duration=[int][Math]::Ceiling($sampleBytes/44100.0)+2
     $waves += $wav; $seconds += $duration
     $bitmap=New-Object Drawing.Bitmap(1280,720)
     $g=[Drawing.Graphics]::FromImage($bitmap)
@@ -64,7 +73,7 @@ for ($i=0; $i -lt $scenes.Count; $i++) {
     } finally { $g.Dispose(); $bitmap.Dispose() }
     # Short caption cues keep the narration readable without covering the frame.
     $sentences = @([regex]::Split([string]$scene.narration, '(?<=[.!?])\s+') | Where-Object { $_ })
-    $speechDuration=$pcm.Length/44100.0; $cursor=[double]$elapsed
+    $speechDuration=$sampleBytes/44100.0; $cursor=[double]$elapsed
     foreach ($sentence in $sentences) {
         $cueDuration=$speechDuration*$sentence.Length/(([string]$scene.narration).Length-($sentences.Count-1))
         [void]$vtt.AppendLine("$(Stamp $cursor) --> $(Stamp ($cursor+$cueDuration))`n$sentence`n")
@@ -75,13 +84,39 @@ for ($i=0; $i -lt $scenes.Count; $i++) {
 }
 [IO.File]::WriteAllText((Join-Path $media 'null-cloudflare-quickstart.vtt'),$vtt.ToString(),[Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $media 'cloudflare-walkthrough.md'),$transcript.ToString(),[Text.UTF8Encoding]::new($false))
-$avi=Join-Path $work 'walkthrough.avi'
-[NullWalkthroughAvi]::Write($avi,[string[]]$posters,[string[]]$waves,[int[]]$seconds)
 $output=Join-Path $work 'null-cloudflare-quickstart.mp4'
-$destination=$output.Replace('\','/')
-$sout="#transcode{vcodec=h264,venc=x264{preset=veryfast},vb=900,acodec=mp4a,ab=64,channels=1,samplerate=22050}:std{access=file,mux=mp4,dst='$destination'}"
-$vlcArguments=@('--intf=dummy','--no-one-instance','--no-video-title-show','--no-repeat','--no-loop','--no-media-library',('"'+$avi+'"'),('--sout="'+$sout+'"'),'vlc://quit')
-$process=Start-Process -FilePath $Vlc -ArgumentList $vlcArguments -WindowStyle Hidden -PassThru -Wait
-if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $output) -or (Get-Item -LiteralPath $output).Length -lt 10000) { throw 'Video export failed; review retained local source AVI.' }
+$hadPowerPoint = @(Get-Process POWERPNT -ErrorAction SilentlyContinue).Count -gt 0
+$office=New-Object -ComObject PowerPoint.Application
+$presentation=$null
+try {
+    $presentation=$office.Presentations.Add(0)
+    $presentation.PageSetup.SlideWidth=1280
+    $presentation.PageSetup.SlideHeight=720
+    for ($i=0; $i -lt $posters.Count; $i++) {
+        $slide=$presentation.Slides.Add($i+1,12)
+        [void]$slide.Shapes.AddPicture($posters[$i],0,-1,0,0,1280,720)
+        $audio=$slide.Shapes.AddMediaObject2($waves[$i],0,-1,-100,-100,1,1)
+        $audio.AnimationSettings.PlaySettings.PlayOnEntry=-1
+        $audio.AnimationSettings.PlaySettings.HideWhileNotPlaying=-1
+        $audio.AnimationSettings.PlaySettings.StopAfterSlides=1
+        $slide.SlideShowTransition.AdvanceOnClick=0
+        $slide.SlideShowTransition.AdvanceOnTime=-1
+        $slide.SlideShowTransition.AdvanceTime=$seconds[$i]
+    }
+    $presentation.SaveAs((Join-Path $work 'video-source.pptx'),24)
+    $presentation.CreateVideo($output,-1,5,720,24,85)
+    $deadline=[DateTime]::UtcNow.AddMinutes(8)
+    do {
+        Start-Sleep -Milliseconds 500
+        $status=[int]$presentation.CreateVideoStatus
+        if ([DateTime]::UtcNow -gt $deadline) { throw 'Video export timeout; retain source for inspection.' }
+    } while ($status -eq 1 -or $status -eq 2)
+    if ($status -ne 3) { throw 'Native video export failed.' }
+} finally {
+    if ($presentation) { $presentation.Close() }
+    if (!$hadPowerPoint) { $office.Quit() }
+    [void][Runtime.InteropServices.Marshal]::ReleaseComObject($office)
+}
+if (!(Test-Path -LiteralPath $output) -or (Get-Item -LiteralPath $output).Length -lt 10000) { throw 'Missing native video output.' }
 Copy-Item -LiteralPath $output -Destination (Join-Path $media 'null-cloudflare-quickstart.mp4') -Force
 Write-Output "Narrated walkthrough exported: $elapsed seconds; $($scenes.Count) scenes. Intermediate media retained locally."
